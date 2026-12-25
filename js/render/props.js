@@ -18,7 +18,7 @@ class Kit {
     const n = geo.attributes.position.count, c = new THREE.Color(color), col = new Float32Array(n*3);
     for (let i = 0; i < n; i++){ col[i*3] = c.r; col[i*3 + 1] = c.g; col[i*3 + 2] = c.b; }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    if (!mat.includes(':')) boxUV(geo, TILE[mat] || 1);
+    if (!mat.includes(':')) boxUV(geo, TILE[mat] || 1, mat === 'paintwood' || mat === 'oldwood' || mat === 'panel');
     for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) geo.deleteAttribute(k);
     this.parts.push({ geo, mat }); return this;
   }
@@ -50,13 +50,14 @@ class Kit {
   }
 }
 // projeta a textura na escala real, face por face
-export function boxUV(geo, tile){
-  const p = geo.attributes.position, n = geo.attributes.normal, uv = new Float32Array(p.count*2);
+export function boxUV(geo, tile, wood){ // na madeira, o veio acompanha o lado comprido da peça
+  const p = geo.attributes.position, n = geo.attributes.normal, uv = new Float32Array(p.count*2); geo.computeBoundingBox(); const b = geo.boundingBox, sx = b.max.x - b.min.x, sy = b.max.y - b.min.y, sz = b.max.z - b.min.z;
   for (let i = 0; i < p.count; i += 3){
     let nx = 0, ny = 0, nz = 0; for (let k = 0; k < 3; k++){ nx += n.getX(i + k); ny += n.getY(i + k); nz += n.getZ(i + k); }
     const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
     for (let k = 0; k < 3; k++){ const x = p.getX(i + k), y = p.getY(i + k), z = p.getZ(i + k), j = (i + k)*2;
-      if (ay >= ax && ay >= az){ uv[j] = x/tile; uv[j + 1] = -z/tile; } else if (ax >= az){ uv[j] = (nx > 0 ? -z : z)/tile; uv[j + 1] = y/tile; } else { uv[j] = (nz > 0 ? x : -x)/tile; uv[j + 1] = y/tile; } }
+      if (ay >= ax && ay >= az){ uv[j] = x/tile; uv[j + 1] = -z/tile; } else if (ax >= az){ uv[j] = (nx > 0 ? -z : z)/tile; uv[j + 1] = y/tile; } else { uv[j] = (nz > 0 ? x : -x)/tile; uv[j + 1] = y/tile; }
+      if (wood && (ay >= ax && ay >= az ? sz > sx : sy > (ax >= az ? sz : sx))){ const t = uv[j]; uv[j] = uv[j + 1]; uv[j + 1] = -t; } }
   }
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }

@@ -4,6 +4,13 @@ import { FLOORS } from '../js/floors.js'; import { buildFloor, flood, navNearest
 for (const [n, def] of FLOORS.entries()) test('andar ' + def.id, async t => {
   const F = buildFloor(def), s = navNearest(F, def.start[0], def.start[1]), all = flood(F, s, () => true).dist;
   await t.test('todas as salas são alcançáveis', () => { for (const r of F.rooms){ let ok = 0, tot = 0; F.nav.free.forEach((f, c) => { if (!f) return; const [x, z] = navPos(F, c); if (F.roomOf(x, z) === r){ tot++; if (all[c] >= 0) ok++; } }); assert.ok(ok > 12 && ok >= tot*.8, `${r.name}: ${ok}/${tot}`); } });
+  await t.test('item nenhum fica dentro de enfeite e todos são vistos de pé', () => {
+    const bad = []; for (const p of F.spots){
+      const y = p.y + .05, own = p.prop; if (F.props.some(q => q.on && q !== own && p.x > q.box.x0 && p.x < q.box.x1 && p.z > q.box.z0 && p.z < q.box.z1 && y > q.box.y0 && y < q.box.y1 - .02)){ bad.push('dentro ' + own?.model + ' ' + p.room); continue; }
+      let see = false; for (let a = 0; a < 6.28 && !see; a += .26) for (const r of [.7, .95, 1.2]){ const x = p.x + Math.cos(a)*r, z = p.z + Math.sin(a)*r, c = navNearest(F, x, z); if (c < 0) continue; const [nx, nz] = navPos(F, c); if (Math.hypot(nx - x, nz - z) > .3 || all[c] < 0) continue;
+        let ok = true; for (let i = 1; i < 14 && ok; i++){ const t = i/14, X = nx + (p.x - nx)*t, Z = nz + (p.z - nz)*t, Y = 1.62 + (y - 1.62)*t; for (const q of F.props) if (q !== own && (q.solid || q.on) && X > q.box.x0 && X < q.box.x1 && Z > q.box.z0 && Z < q.box.z1 && Y > q.box.y0 && Y < q.box.y1){ ok = false; break; } } if (ok){ see = true; break; } }
+      if (!see) bad.push('escondido ' + own?.model + ' ' + p.room + ' ' + p.x.toFixed(1) + ',' + p.z.toFixed(1)); }
+    assert.deepEqual(bad, []); });
   await t.test('começo e saída livres', () => { const [x, z] = resolveCircle(F, def.start[0], def.start[1], .26); assert.ok(Math.hypot(x - def.start[0], z - def.start[1]) < .3); if (def.exit){ const e = F.stair[def.exit]; assert.ok(all[navNearest(F, e.x, e.z)] >= 0); } });
   await t.test('sala trancada só abre com a tranca', () => { const { dist } = flood(F, s, d => !d.locked); const hit = k => { let n = 0; F.nav.free.forEach((f, c) => { const [x, z] = navPos(F, c); if (f && F.roomOf(x, z).k === k && dist[c] >= 0) n++; }); return n; }; for (const d of F.doors) if (d.locked && d.b) assert.equal(Math.min(hit(d.a), hit(d.b)), 0, `${def.id}: entra em ${d.a}/${d.b} sem destrancar`); });
   await t.test('a planta sai igual toda vez', () => { const G = buildFloor(def); assert.deepEqual(G.props.map(p => [p.model, p.x, p.z]), F.props.map(p => [p.model, p.x, p.z])); });

@@ -172,13 +172,20 @@ export function buildFloor(def){
       for (const k of F.colliders) if (hit(box, k, k.wall ? .015 : .01)) return null;
       const r = F.roomOf((x0 + x1)/2, (z0 + z1)/2); if (!r) return null;
     }
-    const p = { model, x, y, z, rot, scale:s, size:o.size || null, tiltX:o.tiltX || 0, tiltZ:o.tiltZ || 0, tint:o.tint || null, data:o.data || null, room:o.room, box, solid };
+    const p = { model, x, y, z, rot, scale:s, size:o.size || null, tiltX:o.tiltX || 0, tiltZ:o.tiltZ || 0, tint:o.tint || null, data:o.data || null, room:o.room, box, solid, on:!!o.on };
     F.props.push(p);
     if (solid) F.colliders.push({ x0, x1, z0, z1, y0:box.y0, y1:box.y1, prop:p });
     if (o.spot) F.spots.push({ x:x + (o.spot.dx || 0), y:y + (o.spot.y ?? b[4]*s), z:z + (o.spot.dz || 0), room:o.room, prop:p });
     return p;
   }
   furnish(F, put, rng, keep);
+  // nada de item dentro de enfeite: o ponto anda para um canto livre do móvel; se não houver, sai o enfeite
+  const inside = (s, x, z, q) => q.on && q.room === s.room && x > q.box.x0 - .11 && x < q.box.x1 + .11 && z > q.box.z0 - .11 && z < q.box.z1 + .11 && s.y + .1 > q.box.y0 && s.y < q.box.y1 - .01;
+  for (const s of F.spots){
+    if (!s.prop || !F.props.some(q => inside(s, s.x, s.z, q))) continue; const b = s.prop.box, c = [];
+    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 4; j++){ const x = b.x0 + .14 + (b.x1 - b.x0 - .28)*i/8, z = b.z0 + .12 + (b.z1 - b.z0 - .24)*j/4; if (!F.props.some(q => inside(s, x, z, q))) c.push([Math.hypot(x - s.x, z - s.z), x, z]); }
+    c.sort((p, q) => p[0] - q[0]); if (c.length && c[0][0] < .9){ s.x = c[0][1]; s.z = c[0][2]; } else F.props = F.props.filter(q => !inside(s, s.x, s.z, q));
+  }
 
   // buraco no piso para a escada que desce
   for (const h of F.holes) for (let i = F.quads.length - 1; i >= 0; i--){
@@ -190,8 +197,17 @@ export function buildFloor(def){
   }
 
   F.colliderIndex = indexBoxes(F.colliders, W, H);
-  buildNav(F);
+  buildNav(F); F.spots = F.spots.filter(p => seen(F, p));
   return F;
+}
+// dá para ver o ponto de algum lugar onde se fica de pé?
+function seen(F, p){
+  for (let a = 0; a < 6.28; a += .26) for (const r of [.7, .95, 1.2]){
+    const x = p.x + Math.cos(a)*r, z = p.z + Math.sin(a)*r, c = navNearest(F, x, z); if (c < 0) continue; const [nx, nz] = navPos(F, c); if (Math.hypot(nx - x, nz - z) > .3) continue;
+    let ok = true; for (let i = 1; i < 14 && ok; i++){ const t = i/14, X = nx + (p.x - nx)*t, Z = nz + (p.z - nz)*t, Y = 1.62 + (p.y + .05 - 1.62)*t; for (const q of F.props) if (q !== p.prop && (q.solid || q.on) && X > q.box.x0 && X < q.box.x1 && Z > q.box.z0 && Z < q.box.z1 && Y > q.box.y0 && Y < q.box.y1){ ok = false; break; } }
+    if (ok) return true;
+  }
+  return false;
 }
 
 /* ---------- índice espacial das caixas de colisão (células de 1 m) ---------- */

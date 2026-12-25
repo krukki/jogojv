@@ -202,7 +202,7 @@ export function plainStruct(LU){   // vãos
 }
 /* ---------- objetos ---------- */
 const PM = {   // textura, repetição, saturação, aspereza, metal, relevo
-  locker:{ s:'metal', sat:.35, r:0, m:.25 }, rust:{ s:'rust', sat:.9, r:.1, m:.35 }, paintwood:{ s:'peel', sat:.5, r:-.05, m:0, flat:.28 }, panel:{ s:'oldwood', sat:.25, r:-.22, m:0, flat:.6 }, oldwood:{ s:'oldwood', sat:.6, r:0, m:0 },
+  locker:{ s:'metal', sat:.35, r:0, m:.25 }, rust:{ s:'rust', sat:.9, r:.1, m:.35 }, paintwood:{ s:'peel', sat:.5, r:-.05, m:0, flat:.10 }, panel:{ s:'oldwood', sat:.25, r:-.22, m:0, flat:.6 }, oldwood:{ s:'oldwood', sat:.6, r:0, m:0 },
   plaster:{ s:'cracked', sat:.35, r:0, m:0, flat:.55 }, terrazzo:{ s:'terrazzo', sat:.4, r:-.2, m:0 }, tile:{ s:'tile', sat:1, r:0, m:0 }, concrete:{ s:'cement', sat:.7, r:0, m:0 }, brick:{ s:'brick', sat:1, r:0, m:0 },
   plain:{ rough:.6 }, black:{ rough:.55 }, ceramic:{ rough:.16, grime:1 }, steel:{ rough:.36, metal:.6, grime:1 }, brass:{ rough:.38, metal:.9, grime:1 }, cloth:{ rough:.95, weave:1 }, velvet:{ rough:.85, weave:1, sheen:1 }, velvet2:{ rough:.85, weave:1, sheen:1, double:1 }, liquid:{ rough:.03 },
 };
