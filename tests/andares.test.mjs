@@ -4,6 +4,7 @@ import { FLOORS } from '../js/floors.js'; import { buildFloor, flood, navNearest
 for (const [n, def] of FLOORS.entries()) test('andar ' + def.id, async t => {
   const F = buildFloor(def), s = navNearest(F, def.start[0], def.start[1]), all = flood(F, s, () => true).dist;
   await t.test('todas as salas são alcançáveis', () => { for (const r of F.rooms){ let ok = 0, tot = 0; F.nav.free.forEach((f, c) => { if (!f) return; const [x, z] = navPos(F, c); if (F.roomOf(x, z) === r){ tot++; if (all[c] >= 0) ok++; } }); assert.ok(ok > 12 && ok >= tot*.8, `${r.name}: ${ok}/${tot}`); } });
+  await t.test('todo lugar de item tem um móvel embaixo', () => { const no = F.spots.filter(p => p.y > .3 && !F.props.some(q => p.x > q.box.x0 - .06 && p.x < q.box.x1 + .06 && p.z > q.box.z0 - .06 && p.z < q.box.z1 + .06 && q.box.y1 > p.y - .1 && q.box.y0 < p.y)); assert.deepEqual(no.map(p => [p.room, p.x, p.y, p.z]), []); });
   await t.test('item nenhum fica dentro de enfeite e todos são vistos de pé', () => {
     const bad = []; for (const p of F.spots){
       const y = p.y + .05, own = p.prop; if (F.props.some(q => q.on && q !== own && p.x > q.box.x0 && p.x < q.box.x1 && p.z > q.box.z0 && p.z < q.box.z1 && y > q.box.y0 && y < q.box.y1 - .02)){ bad.push('dentro ' + own?.model + ' ' + p.room); continue; }

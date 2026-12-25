@@ -90,7 +90,7 @@ export function furnish(F, put, rng, keep){
       F.stair = F.stair || {}; F.stair.J = { x:cx, z:z0 + 2.7, dir:[0, -1] }; F.turma = [];
       const vago = new Set(['0,4', '0,5', '0,1', '1,2', '1,8', '2,4', '2,7', '2,9']); // oito lugares sem ninguém: são os que andam
       for (const [f, n, y, z] of [[0, 10, 0, 1.85], [1, 11, .42, 1.2], [2, 10, .84, .5]]) for (let k = 0; k < n; k++) F.turma.push({ x:cx + (k - (n - 1)/2)*.62 + R(-.03, .03), y, z:z0 + z + R(-.03, .03), f, k, tipo:f === 1 && k === 5 ? 'voce' : f === 2 && k === 2 ? 'joao' : vago.has(f + ',' + k) ? 'vago' : 'aluno', v:rng.int(0, 999) });
-      put('tenis', cx - 2.5*.62, z0 + .5, .2, { room:r.k, y:.84, solid:false, on:true });
+      put('tenis', cx - 2.5*.62, z0 + .47, .2, { room:r.k, y:.84, solid:false, on:true });
       put('maquina', cx, z0 + 6.6, PI, { room:r.k }); put('metal_stool_01', cx + 1.3, z0 + 6.9, .4, { room:r.k, spot:{} });
       put('painted_wooden_bench', r.box.x0 + 1, z0 + 4, PI/2, { room:r.k, spot:{ y:.655 } }); put('painted_wooden_bench', r.box.x1 - 1, z0 + 4, -PI/2, { room:r.k, spot:{ y:.655 } });
       // tudo que estava no ar às 10h15 continua no ar
@@ -101,7 +101,7 @@ export function furnish(F, put, rng, keep){
       if (big){
         wall(r, 'E', D/2 + .3, 'sinks'); hang(r, 'E', D/2 + .3, 'mirror');
         for (let k = 0; k < 4; k++){ const z = .75 + k*1.12; if (z > D - 1.5) break; wall(r, 'W', z, 'toilet'); free(r, .85, z + .56, 'partition', PI/2); free(r, 1.62, z - .2, 'stalldoor', PI/2 + R(.3, 1.2)); }
-        F.spots.push({ x:r.box.x1 - .4, y:.89, z:r.box.z0 + D/2 - .075, room:r.k });
+        F.spots.push({ x:MI ? r.box.x0 + .4 : r.box.x1 - .4, y:.89, z:r.box.z0 + D/2 - .075, room:r.k });
       } else { wall(r, 'W', 3, 'sink1'); hang(r, 'W', 3, 'mirror1'); wall(r, 'S', .8, 'toilet'); wall(r, 'S', 2.4, 'metal_stool_01', { spot:{} }); }
       stains(r, 3); leaks(r); free(r, L - .8, D - .9, 'WetFloorSign_01', .7);
     },
