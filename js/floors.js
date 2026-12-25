@@ -96,7 +96,7 @@ export const FLOORS = [
     bell:140, joao:{ speed:2.9, first:35, hide:[28,46] }, lambe:{ speed:1.9, first:70, away:[38,60] } },
 
   /* ------------------------------------------------------------------ */
-  { id:'subsolo', name:'Subsolo', W:38, H:33, tint:{ E:[1, .07, .03], P:[1, .75, .45] }, moon:0,
+  { id:'subsolo', name:'Subsolo', W:38, H:33, tint:{ E:[1.9, .13, .055], P:[2.3, 1.68, 1.0] }, moon:0,
     epigraph:'Luz vermelha acesa: não abra a porta. Tem gente se revelando.',
     rooms:{
       Y:{ name:'Escada', type:'stairDown', r:[[0,0,6,6]], wall:'concrete', low:cinza, high:cinza, floor:'concrete', lamps:[['bulb','P']] },

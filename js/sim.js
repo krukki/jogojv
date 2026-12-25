@@ -23,6 +23,7 @@ export class Sim {
     const J = this.def.joao; this.joaos = []; this.joao = { active:false, state:'fora', x:0, z:0, yaw:0, speed:0, timer:J ? J.first*this.lv.away : 1e9, path:null, pi:0, repath:0, seen:0, stun:0, heat:0, catches:0, lunge:0 };
     const L = this.def.lambe; this.lambe = { active:false, state:'fora', x:0, z:0, yaw:0, speed:0, timer:L ? L.first*this.lv.away : 1e9, charge:0, shots:0, path:null, pi:0, repath:0, stun:0, pitch:0, target:null };
     if (this.mode !== 'historia'){ this.joao.timer = 1e9; this.lambe.timer = 1e9; if (this.mode === 'infeccao' || this.mode === 'versus') this.flags.power = true; }
+    if (this.floorN > 0) this.flags.power = true; // a chave geral, religada no térreo, vale para o prédio todo
     if (o.finale) this.flags.revealed = true;
   }
   /* ---------- onde cai cada coisa ---------- */

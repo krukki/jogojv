@@ -6,7 +6,7 @@ import { MeshoptDecoder } from '../../vendor/three/addons/libs/meshopt_decoder.m
 import { T2, WALL, DOOR_H } from '../plan.js';
 import { layoutCharts, chartUV, probeDims } from '../lightmap.js';
 import { buildProp, propKey, isProp } from './props.js';
-import { wallMaterial, floorMaterial, ceilMaterial, plainStruct, propMaterial, picMaterial, glbMaterial, lampMaterial, glassMaterial, SN, LN, VIS_W } from './materials.js';
+import { wallMaterial, floorMaterial, ceilMaterial, plainStruct, propMaterial, picMaterial, puddleMaterial, glbMaterial, lampMaterial, glassMaterial, SN, LN, VIS_W } from './materials.js';
 import { picture } from './pictures.js';
 import { loadImage } from './textures.js';
 import { hashStr, clamp } from '../util.js';
@@ -118,7 +118,7 @@ export class WorldView {
       const m = new M4(); if (d.floor) m.compose(new V3(d.x, d.y, d.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2, 0, d.rot)), new V3(d.w, d.h, 1)); else m.compose(new V3(d.x, d.y, d.z), new THREE.Quaternion().setFromAxisAngle(UP, d.rot), new V3(d.w, d.h, 1)); groups.get(id).push({ m, room:d.room, box:this.rectOf(d.room, d.x, d.z) }); });
     const pg = () => { const g = new THREE.PlaneGeometry(1, 1); g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(12).fill(1), 3)); return g; };
     for (const [id, list] of groups){ let mat;
-      if (id === 'puddle') mat = this.mat(id, () => { const m = picMaterial(G.LU, picture('danger'), { alpha:true, rough:.04, key:'poca', map:`{ vec2 u = vMapUv*2. - 1.; float n = texture2D(tNoise, vWP.xz*.23).r, r = length(u)*(.75 + .8*n); float a = smoothstep(.72, .60, r); vec2 wn = texture2D(tNoise, vWP.xz*1.3 + uTime*.004).rg - .5; gN = normalize(vec3(wn*.03, 1.)); diffuseColor = vec4(vec3(.012, .011, .009), a*.86); }` }); return m; });
+      if (id === 'puddle') mat = this.mat(id, () => puddleMaterial(G.LU, picture('danger')));
       else mat = this.mat('d:' + id, () => picMaterial(G.LU, picture(id), { alpha:!id.startsWith('paper') && !id.startsWith('poster'), rough:id.startsWith('poster') ? .5 : .85 }));
       this.batch(pg(), mat, list, { shadow:false, order:id.startsWith('paper') ? 0 : 2 }); }
   }

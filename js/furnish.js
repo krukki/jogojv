@@ -5,6 +5,8 @@ import { PDIMS } from './propdims.js';
 import { FACING, T2 } from './plan.js';
 
 const PI = Math.PI;
+// altura das tábuas, medida nos modelos (tools/conferir.mjs acusa se algo voar ou afundar)
+const BOARDS = { worn_metal_rack:[.43, .92, 1.41], steel_frame_shelves_03:[.657, 1.087], wooden_bookshelf_worn:[.108, .392, .672, .96, 1.277, 1.663], Shelf_01:[.14, .379, .661, .942, 1.224, 1.505, 1.787] };
 export function furnish(F, put, rng, keep){
   const R = rng.range, bounds = m => DIMS[m] || PDIMS[m];
   // encostado numa parede: at = distância (m) desde o começo dela (oeste→leste, norte→sul)
@@ -24,9 +26,9 @@ export function furnish(F, put, rng, keep){
   const floorDecal = (r, x, z, w, h, kind, rot = R(0, 6.28), data) => F.decals.push({ x:r.box.x0 + x, z:r.box.z0 + z, y:.004 + F.decals.length*.00004, rot, w, h, kind, data, room:r.k, floor:true });
   const lockers = (r, side, from, n) => { for (let k = 0; k < n; k++){ const p = wall(r, side, from + k*.92, 'locker', { tint:k % 3 }); if (p) F.lockers.push({ x:p.x, z:p.z, rot:p.rot, prop:p, room:r.k }); } };
   const shelf = (r, side, at, model = 'worn_metal_rack') => { const p = wall(r, side, at, model); if (!p) return null;
-    const lv = model === 'worn_metal_rack' ? [.62, 1.1, 1.58] : model === 'wooden_bookshelf_worn' ? [.42, .78, 1.13] : [.55, 1];
-    for (const y of lv) if (rng() < .75){ const m = rng.pick(['cardboard_box_01', 'can_rusted', 'plastic_jerrycan', 'bleach_bottle', 'cardboard_box_01', 'medical_box']); if (y > 1.4 && m === 'cardboard_box_01') continue; on(p, m, R(-.25, .25), 0, { top:p.y + y - .22, rot:R(-.3, .3) }); }
-    spot(p, .1, .12, model === 'worn_metal_rack' ? .92 : .8); return p; };
+    const lv = BOARDS[model];
+    for (const y of lv) if (rng() < .75){ const m = rng.pick(['cardboard_box_01', 'can_rusted', 'plastic_jerrycan', 'bleach_bottle', 'cardboard_box_01', 'medical_box']); if (y > 1.2 && m === 'cardboard_box_01') continue; on(p, m, R(-.25, .25), 0, { top:p.y + y, rot:R(-.3, .3) }); }
+    spot(p, .1, .12, lv[1]); return p; };
   const desk = (r, x, z, rot, o = {}) => { const p = free(r, x, z, 'metal_office_desk', rot, o); if (!p) return null;
     spot(p, .55, .05); if (rng() < .5) on(p, 'desk_lamp_arm_01', -.78, -.15, { rot:R(-.6, .6) }); if (rng() < .7) on(p, 'office_notepads', 0, .05, { scale:.55, rot:R(-.3, .3) }); if (rng() < .3) on(p, 'potted_plant_04', .85, -.25); return p; };
   const chairAt = (r, x, z, rot, model = 'WoodChair') => free(r, x, z, model, rot + R(-.35, .35));
@@ -41,7 +43,7 @@ export function furnish(F, put, rng, keep){
       const at = (d, l) => horiz ? [s > 0 ? d : D - d, l] : [l, s > 0 ? d : D - d], rot = FACING[f] + PI;    // rot: olhando para a lousa
       hang(r, f, L/2, 'board', 0, { data:{ board:r.board ?? -1 } }); hang(r, f, L/2, 'wall_clock', 2.55);
       const back = { N:'S', S:'N', E:'W', W:'E' }[f];
-      const [tx, tz] = at(1.75, L/2 + 1.35), t = free(r, tx, tz, 'metal_office_desk', rot + PI); spot(t, .5, 0); if (rng() < .6) on(t, 'book_encyclopedia_set_01', -.6, 0, { scale:.8 });
+      const [tx, tz] = at(1.75, L/2 + 1.35), t = free(r, tx, tz, 'metal_office_desk', rot + PI); spot(t, .5, 0); if (rng() < .6) on(t, 'bookrow', -.6, 0, { data:{ n:rng.int(0, 5), w:.16 } });
       const [cx, cz] = at(1.0, L/2 + 1.35); free(r, cx, cz, 'SchoolChair_01', rot + PI + R(-.5, .5));
       const rows = Math.floor((D - 4.3)/1.45) + 1, cols = Math.floor((L - 1.5)/1.3);
       let k = 0;
@@ -63,7 +65,7 @@ export function furnish(F, put, rng, keep){
     },
     hall(r){
       for (const x of [1.4, 10.6]) wall(r, 'W', 1.6 + (x > 5 ? 1.7 : 0), 'painted_wooden_bench');
-      wall(r, 'E', 2.6, 'painted_wooden_bench', { spot:{ y:.47 } }); wall(r, 'E', 5.6, 'vintage_grandfather_clock_01');
+      wall(r, 'E', 2.6, 'painted_wooden_bench', { spot:{ y:.655 } }); wall(r, 'E', 5.6, 'vintage_grandfather_clock_01');
       const t = free(r, 9.6, 2.9, 'WoodenTable_01', PI/2, { spot:{} }); on(t, 'potted_plant_04', .6, 0);
       hang(r, 'S', 2.1, 'cork', 0, { data:{ n:3 } }); photos(r, 'S', 8.6, 11, 1.8, 1.2);
       free(r, 2, 5.8, 'pedestal', 0); { const p = F.props.at(-1); if (p.model === 'pedestal') on(p, 'marble_bust_01', 0, 0, { rot:.4 }); }
@@ -72,7 +74,7 @@ export function furnish(F, put, rng, keep){
     courtyard(r){
       free(r, 7, 4, 'pedestal', 0, { size:[1.3, .55, 1.3] }); { const p = F.props.at(-1); put('statue', p.x, p.z, 0, { room:r.k, y:.55, on:true, scale:1.25 }); }
       free(r, 3, 2.6, 'deadtree', .7); free(r, 11.2, 5.6, 'deadtree', 2.4);
-      free(r, 3.4, 6.4, 'painted_wooden_bench', .1, { spot:{ y:.47 } }); free(r, 10.7, 1.5, 'painted_wooden_bench', PI - .1, { spot:{ y:.47 } });
+      free(r, 3.4, 6.4, 'painted_wooden_bench', .1, { spot:{ y:.655 } }); free(r, 10.7, 1.5, 'painted_wooden_bench', PI - .1, { spot:{ y:.655 } });
       free(r, 1.1, 5.4, 'trashbag', 1); free(r, 12.6, 6.7, 'metal_stool_01', 0, { tiltZ:PI/2, y:.18, solid:false }); free(r, 6, 6.6, 'football', 1);
       stains(r, 7); for (let k = 0; k < 9; k++) floorDecal(r, R(.6, 13.4), R(.6, 7.4), .9, .9, 'leaves');
     },
@@ -81,7 +83,7 @@ export function furnish(F, put, rng, keep){
       if (big){
         wall(r, 'E', D/2 + .3, 'sinks'); hang(r, 'E', D/2 + .3, 'mirror');
         for (let k = 0; k < 4; k++){ const z = .75 + k*1.12; if (z > D - 1.5) break; wall(r, 'W', z, 'toilet'); free(r, .85, z + .56, 'partition', PI/2); free(r, 1.62, z - .2, 'stalldoor', PI/2 + R(.3, 1.2)); }
-        F.spots.push({ x:r.box.x1 - .4, y:.92, z:r.box.z0 + D/2 - 1.05, room:r.k });
+        F.spots.push({ x:r.box.x1 - .4, y:.89, z:r.box.z0 + D/2 - .075, room:r.k });
       } else { wall(r, 'W', 3, 'sink1'); hang(r, 'W', 3, 'mirror1'); wall(r, 'S', .8, 'toilet'); wall(r, 'S', 2.4, 'metal_stool_01', { spot:{} }); }
       stains(r, 3); leaks(r); free(r, L - .8, D - .9, 'WetFloorSign_01', .7);
     },
@@ -101,7 +103,7 @@ export function furnish(F, put, rng, keep){
     storage(r){
       const L = r.box.x1 - r.box.x0, D = r.box.z1 - r.box.z0;
       for (let k = 0; k < 3; k++){ shelf(r, 'W', 1 + k*1.25); shelf(r, 'E', 1 + k*1.25); }
-      for (let k = 0; k < (L > 6 ? 6 : 2); k++){ const p = free(r, R(.8, L - .8), R(.8, D - 1), 'cardboard_box_01', R(0, 6)); if (p && rng() < .5) on(p, 'cardboard_box_01', 0, 0, { rot:R(0, 1) }); if (p && k % 2) spot(p); }
+      for (let k = 0; k < (L > 6 ? 6 : 2); k++){ const p = free(r, R(.8, L - .8), R(.8, D - 1), 'cardboard_box_01', R(0, 6)); if (p && rng() < .5) on(p, 'cardboard_box_01', 0, 0, { rot:R(0, 1), top:.30 }); if (p && k % 2) spot(p, 0, 0, .28); }
       wall(r, 'S', L - 1, 'ladder_sectioned_01', { tiltX:-.12 }); free(r, L/2, D - 1.6, 'plastic_jerrycan', 1); lockers(r, 'S', .8, 1); leaks(r);
       const t = wall(r, 'S', L/2, 'wooden_crate_01'); spot(t); if (L > 6){ free(r, L/2, D/2 - .6, 'wooden_bookshelf_worn', 0); free(r, L/2, D/2 + 1.2, 'painted_wooden_cabinet', PI, { spot:{} }); }
     },
@@ -112,7 +114,7 @@ export function furnish(F, put, rng, keep){
       hang(r, 'S', 5, 'cork', 0, { data:{ n:0 } }); hang(r, 'S', 7.4, 'wall_clock', 2.3); free(r, 9, 5.8, 'ArmChair_01', PI + .7); papers(r, 6); leaks(r);
     },
     infirmary(r){
-      for (const z of [1.3, 3.6, 5.7]){ const b = wall(r, 'W', z, 'bed', { turn:0 }); if (b) spot(b, 0, .3, .55); }
+      for (const z of [1.3, 3.6, 5.7]){ const b = wall(r, 'W', z, 'bed', { turn:0 }); if (b) spot(b, 0, .3, .53); }
       free(r, 5.6, 1.2, 'wheelchair_01', -2.2); const c = wall(r, 'N', 4, 'painted_wooden_cabinet'); on(c, 'medical_box', 0, 0); spot(c, .35, 0);
       const d = desk(r, 5.8, 5.6, PI); wall(r, 'E', 1.2, 'locker') && F.lockers.push({ ...pick(F.props.at(-1)), room:r.k }); hang(r, 'S', 6.3, 'wall_clock', 2.3); decal(r, 'S', 4.6, 1.8, .75, 1.05, 'poster', 3); stains(r, 2);
     },
@@ -129,13 +131,13 @@ export function furnish(F, put, rng, keep){
     },
     principal(r){
       const d = desk(r, 3, 4.6, PI); free(r, 3, 5.6, 'ArmChair_01', PI); for (const x of [2.2, 3.9]) free(r, x, 3.2, 'GreenChair_01', R(-.4, .4));
-      wall(r, 'W', 2.4, 'vintage_cabinet_01', { spot:{ y:.94, dx:.12 } }); wall(r, 'W', 5.8, 'wooden_bookshelf_worn') && books(F.props.at(-1)); hang(r, 'E', 1.6, 'portrait', 1.8, { data:{ who:'diretora' } }); hang(r, 'E', 5.9, 'fancy_picture_frame_01', 1.75);
+      wall(r, 'W', 2.4, 'vintage_cabinet_01', { spot:{ y:.91, dx:.12 } }); wall(r, 'W', 5.8, 'wooden_bookshelf_worn') && books(F.props.at(-1)); hang(r, 'E', 1.6, 'portrait', 1.8, { data:{ who:'diretora' } }); hang(r, 'E', 5.9, 'fancy_picture_frame_01', 1.75);
       photos(r, 'N', 2.6, 5.4, 1.75, 1.1); wall(r, 'E', 5.9, 'painted_wooden_cabinet') && on(F.props.at(-1), 'marble_bust_01', -.3, 0); papers(r, 6);
     },
     stairUp(r){ stair(r, true); }, stairDown(r){ stair(r, false); }, stairDownExit(r){ stair(r, false, true); },
     music(r){
       wall(r, 'E', 2.4, 'piano') && spot(F.props.at(-1), .3, 0); free(r, 8.1, 2.4, 'wooden_stool_01', 0); for (let k = 0; k < 9; k++){ const a = -2.2 + k*.34; free(r, 5 + Math.cos(a + 3.9)*2.6, 4 + Math.sin(a + 3.9)*2.3, 'SchoolChair_01', Math.atan2(5 - (5 + Math.cos(a + 3.9)*2.6), 4 - (4 + Math.sin(a + 3.9)*2.3)) + R(-.2, .2)); }
-      const c = wall(r, 'W', 5.4, 'painted_wooden_cabinet', { spot:{} }); on(c, 'boombox', 0, 0); lockers(r, 'N', 8.9, 1); const t = free(r, 2.2, 1.6, 'WoodenTable_01', .1, { spot:{} }); on(t, 'cassette_player', .5, 0, { tiltX:-PI/2, top:.56 }); wall(r, 'S', 6.8, 'painted_wooden_bench', { spot:{ y:.47 } }); papers(r, 14);
+      const c = wall(r, 'W', 5.4, 'painted_wooden_cabinet', { spot:{} }); on(c, 'boombox', 0, 0); lockers(r, 'N', 8.9, 1); const t = free(r, 2.2, 1.6, 'WoodenTable_01', .1, { spot:{} }); on(t, 'cassette_player', .5, 0, { tiltX:-PI/2, top:.56 }); wall(r, 'S', 6.8, 'painted_wooden_bench', { spot:{ y:.655 } }); papers(r, 14);
     },
     club(r){
       const t = free(r, 4.4, 3.4, 'counter', .08, { size:[2.2, .76, 1.1], data:{ table:1 } }); spot(t, .5, 0); on(t, 'boombox', -.6, 0, { rot:.4 }); for (const [x, z, q] of [[3.4, 2.4, .2], [4.9, 2.3, -.3], [3.8, 4.5, 3], [5.6, 4.5, 3.4]]) free(r, x, z, 'plastic_monobloc_chair_01', q);
@@ -154,7 +156,7 @@ export function furnish(F, put, rng, keep){
     prep(r){ shelf(r, 'N', 1); shelf(r, 'E', 2); shelf(r, 'E', 3.2); wall(r, 'E', 5.4, 'sinks'); const t = wall(r, 'W', 1.6, 'counter', { size:[1.8, .9, .6] }); on(t, 'chemistry_set', 0, 0); spot(t, .7, .1); lockers(r, 'S', .8, 1); stains(r, 2); },
     gallery(r){
       photos(r, 'N', 1, 4.8, 1.85, 1.15); photos(r, 'N', 9.3, 14, 1.85, 1.15); photos(r, 'N', 17, 21, 1.85, 1.15); photos(r, 'S', 3, 6, 1.85, 1.15); photos(r, 'S', 10.4, 14, 1.85, 1.15); photos(r, 'S', 18.6, 21, 1.85, 1.15);
-      for (const [s, u] of [['S', 5], ['N', 12], ['S', 12.4], ['N', 19.5]]) wall(r, s, u, 'painted_wooden_bench', { spot:{ y:.47 } });
+      for (const [s, u] of [['S', 5], ['N', 12], ['S', 12.4], ['N', 19.5]]) wall(r, s, u, 'painted_wooden_bench', { spot:{ y:.655 } });
       wall(r, 'N', 3.2, 'vintage_grandfather_clock_01'); for (const [s, u] of [['N', 4.9], ['S', 11], ['S', 19]]){ const p = wall(r, s, u, 'wardrobe'); if (p) F.lockers.push({ ...pick(p), room:r.k }); }
       free(r, 9.5, 3.2, 'pedestal', PI) && on(F.props.at(-1), 'marble_bust_01', 0, 0, { rot:.2 }); papers(r, 8); leaks(r);
       decal(r, 'S', 15.6, 1.5, 2, .8, 'scrawl', 'cadê eu na foto?');
@@ -162,17 +164,17 @@ export function furnish(F, put, rng, keep){
     library(r){
       for (let a = 0; a < 4; a++) for (let b = 0; b < 2; b++) for (const back of [0, 1]){ const x = 3 + a*2.75, z = 2.6 + b*3.1; const p = free(r, x + (back ? .3 : -.3), z, 'wooden_bookshelf_worn', back ? PI/2 : -PI/2); books(p); const p2 = free(r, x + (back ? .3 : -.3), z + 1.4, 'wooden_bookshelf_worn', back ? PI/2 : -PI/2); books(p2); }
       for (let k = 0; k < 5; k++){ const p = wall(r, 'W', 1.2 + k*1.45, 'Shelf_01', { scale:1.05 }); books(p, 1); }
-      const c = wall(r, 'S', 3.6, 'counter', { size:[3, 1.05, .6], gap:.9 }); spot(c, .8, 0); spot(c, -1, 0); on(c, 'book_encyclopedia_set_01', -.5, 0);
+      const c = wall(r, 'S', 3.6, 'counter', { size:[3, 1.05, .6], gap:.9 }); spot(c, .8, 0); spot(c, -1, 0); on(c, 'bookrow', -.5, 0, { data:{ n:3, w:.2 } });
       const t = free(r, 14.3, 9.4, 'WoodenTable_01', 0, { spot:{} }); free(r, 14, 8.5, 'GreenChair_01', .1); free(r, 14.8, 10.3, 'GreenChair_01', PI); for (const [s, u] of [['S', 9.6], ['E', 3.4]]){ const p = wall(r, s, u, 'wardrobe'); if (p) F.lockers.push({ ...pick(p), room:r.k }); }
       free(r, 1.2, 10.4, 'ladder_sectioned_01', .2, { tiltX:0 }); papers(r, 16); leaks(r); decal(r, 'S', 14.8, 1.7, 1.6, .8, 'scrawl', 'ele só vê quem tá claro');
     },
     reading(r){
-      for (const [x, z] of [[3, 3.4], [7.4, 3.4], [5.2, 7]]){ const t = free(r, x, z, 'counter', 0, { size:[2.6, .77, 1.1], data:{ table:1 } }); spot(t, .7, 0); on(t, 'book_encyclopedia_set_01', -.6, .1, { rot:R(-.4, .4) }); for (const [dx, dz, q] of [[-.7, -.95, 0], [.7, -.95, 0], [-.6, .95, PI], [.7, .95, PI]]) if (rng() < .85) free(r, x + dx, z + dz, 'GreenChair_01', q + R(-.3, .3)); }
+      for (const [x, z] of [[3, 3.4], [7.4, 3.4], [5.2, 7]]){ const t = free(r, x, z, 'counter', 0, { size:[2.6, .77, 1.1], data:{ table:1 } }); spot(t, .7, 0); on(t, 'bookrow', -.55, .05, { rot:R(-.4, .4), data:{ n:rng.int(0, 5), w:.2 } }); for (const [dx, dz, q] of [[-.7, -.95, 0], [.7, -.95, 0], [-.6, .95, PI], [.7, .95, PI]]) if (rng() < .85) free(r, x + dx, z + dz, 'GreenChair_01', q + R(-.3, .3)); }
       books(wall(r, 'S', 1.6, 'wooden_bookshelf_worn')); books(wall(r, 'S', 7, 'wooden_bookshelf_worn')); books(wall(r, 'S', 8.5, 'wooden_bookshelf_worn')); { const p = wall(r, 'E', 6.2, 'wardrobe'); if (p) F.lockers.push({ ...pick(p), room:r.k }); }
       wall(r, 'E', 9.6, 'vintage_grandfather_clock_01'); hang(r, 'W', 9, 'fancy_picture_frame_01', 1.9, { scale:1.6 }); papers(r, 10); leaks(r);
     },
-    sacristy(r){ const c = wall(r, 'E', 1.8, 'vintage_cabinet_01', { spot:{ y:.94 } }); const d = free(r, 2, 2.4, 'WoodenTable_01', 0, { spot:{} }); { const p = wall(r, 'E', 4.6, 'wardrobe'); if (p) F.lockers.push({ ...pick(p), room:r.k }); } free(r, 1.2, 4.6, 'GreenChair_01', 2.4); on(d, 'book_encyclopedia_set_01', -.5, 0); wall(r, 'S', .8, 'vintage_suitcase', { spot:{} }); papers(r, 5); leaks(r); },
-    uniforms(r){ for (const z of [1.2, 2.5, 3.8]) free(r, 3.6, z, 'uniforms', 0); wall(r, 'E', 1, 'vintage_suitcase', { spot:{} }); wall(r, 'E', 3, 'painted_wooden_cabinet', { spot:{} }); { const p = wall(r, 'W', 1.2, 'wardrobe'); if (p) F.lockers.push({ ...pick(p), room:r.k }); } hang(r, 'S', 4.4, 'mirror1'); free(r, .9, 4.4, 'cardboard_box_01', .4); papers(r, 4); leaks(r); },
+    sacristy(r){ const c = wall(r, 'E', 1.8, 'vintage_cabinet_01', { spot:{ y:.91 } }); const d = free(r, 2, 2.4, 'WoodenTable_01', 0, { spot:{} }); { const p = wall(r, 'E', 4.6, 'wardrobe'); if (p) F.lockers.push({ ...pick(p), room:r.k }); } free(r, 1.2, 4.6, 'GreenChair_01', 2.4); on(d, 'bookrow', -.5, 0, { rot:.2, data:{ n:2, w:.17 } }); wall(r, 'S', .8, 'vintage_suitcase'); papers(r, 5); leaks(r); },
+    uniforms(r){ for (const z of [1.2, 2.5, 3.8]) free(r, 3.6, z, 'uniforms', 0); wall(r, 'E', 1, 'vintage_suitcase'); wall(r, 'E', 3, 'painted_wooden_cabinet', { spot:{} }); { const p = wall(r, 'W', 1.2, 'wardrobe'); if (p) F.lockers.push({ ...pick(p), room:r.k }); } hang(r, 'S', 4.4, 'mirror1'); free(r, .9, 4.4, 'cardboard_box_01', .4); papers(r, 4); leaks(r); },
     chapel(r){
       const a = wall(r, 'E', 5, 'altar', { gap:.5 }); spot(a, .5, 0); if (a){ put('statue', a.x + .1, a.z, -PI/2, { room:r.k, y:1.05, on:true, scale:1.1 }); }
       for (let k = 0; k < 4; k++) for (const z of [2.7, 7.3]) free(r, 2.8 + k*1.55, z, 'pew', PI/2 + R(-.05, .05)) && k % 2 && spot(F.props.at(-1), .6, 0, .47);
@@ -188,28 +190,28 @@ export function furnish(F, put, rng, keep){
       free(r, 16.2, 12.6, 'tripodlight', 2.2, { y:.6 }); free(r, 18.2, 1.3, 'wooden_crate_01', .3, { y:.6, spot:{} }); { const p = wall(r, 'W', 1.2, 'wardrobe'); if (p) F.lockers.push({ ...pick(p), room:r.k }); const q = wall(r, 'W', 12.8, 'wardrobe'); if (q) F.lockers.push({ ...pick(q), room:r.k }); }
       papers(r, 10); leaks(r); decal(r, 'S', 6, 1.6, 3, 1, 'scrawl', 'NÃO SE MEXA');
     },
-    dressing(r){ const t = wall(r, 'N', 5.4, 'counter', { size:[2.2, .78, .5], data:{ table:1 } }); spot(t, .7, 0); hang(r, 'N', 5.4, 'mirror'); free(r, 5.4, 1.4, 'wooden_stool_01', 0); for (const z of [4, 5.4]) free(r, 5.8, z, 'uniforms', 0); { const p = wall(r, 'E', 1.3, 'wardrobe'); if (p) F.lockers.push({ ...pick(p), room:r.k }); } wall(r, 'S', 2, 'vintage_suitcase', { spot:{} }); wall(r, 'S', 4, 'painted_wooden_cabinet', { spot:{} }); free(r, 1.4, 5.2, 'ArmChair_01', 1.9); papers(r, 6); leaks(r); },
+    dressing(r){ const t = wall(r, 'N', 5.4, 'counter', { size:[2.2, .78, .5], data:{ table:1 } }); spot(t, .7, 0); hang(r, 'N', 5.4, 'mirror'); free(r, 5.4, 1.4, 'wooden_stool_01', 0); for (const z of [4, 5.4]) free(r, 5.8, z, 'uniforms', 0); { const p = wall(r, 'E', 1.3, 'wardrobe'); if (p) F.lockers.push({ ...pick(p), room:r.k }); } wall(r, 'S', 2, 'vintage_suitcase'); wall(r, 'S', 4, 'painted_wooden_cabinet', { spot:{} }); free(r, 1.4, 5.2, 'ArmChair_01', 1.9); papers(r, 6); leaks(r); },
     tunnel(r){
       const z = y => ({ kind:'pipe', y });
       F.pipes.push({ a:[6.4, 2.38, 2.35], b:[29.6, 2.38, 2.35], r:.09 }, { a:[6.4, 2.2, 2.3], b:[29.6, 2.2, 2.3], r:.05 }, { a:[29.7, 2.4, 2.4], b:[29.7, 2.4, 23.6], r:.11 }, { a:[6.35, 2.4, 2.4], b:[6.35, 2.4, 23.6], r:.08 }, { a:[6.4, 2.36, 23.7], b:[29.6, 2.36, 23.7], r:.1 }, { a:[16.3, 2.45, 5], b:[16.3, 2.45, 21], r:.06 }, { a:[29.55, .1, 12], b:[29.55, 2.4, 12], r:.06 }, { a:[6.4, .1, 16.4], b:[6.4, 2.4, 16.4], r:.05 });
       const L = (x, z0, rot) => { const p = put('locker', x, z0, rot, { room:r.k, tint:2 }); if (p) F.lockers.push({ ...pick(p), room:r.k }); };
       L(12.4, 2.37, 0); L(25.4, 2.37, 0); L(6.37, 12, PI/2); L(29.62, 9.6, -PI/2); L(29.62, 18.2, -PI/2); L(14.6, 23.63, PI); L(25.8, 23.63, PI);
-      for (const [x, zz, m, q] of [[19.5, 2.5, 'wooden_crate_01', 0], [6.6, 19, 'utility_box_01', PI/2], [27.4, 13, 'trashbag', 1], [27.5, 20, 'barrel_stove', 0], [8.6, 23.4, 'plastic_jerrycan', 2], [22, 23.5, 'wooden_crate_01', PI], [16.35, 19.6, 'cardboard_box_01', .2], [9.5, 2.6, 'cardboard_box_01', .4]]) put(m, x, zz, q, { room:r.k, spot:{} });
+      for (const [x, zz, m, q] of [[19.5, 2.5, 'wooden_crate_01', 0], [6.6, 19, 'utility_box_01', PI/2], [27.4, 13, 'trashbag', 1], [27.5, 20, 'barrel_stove', 0], [8.6, 23.4, 'plastic_jerrycan', 2], [22, 23.5, 'wooden_crate_01', PI], [16.35, 19.6, 'cardboard_box_01', .2], [9.5, 2.6, 'cardboard_box_01', .4]]) put(m, x, zz, q, { room:r.k, spot:m === 'barrel_stove' ? null : m === 'cardboard_box_01' ? { y:.28 } : {} });
       for (let k = 0; k < 16; k++){ const s = R(1, 2.6), i = rng.int(0, 3); floorDecal(r, [R(1, 22), 1.5, 22.5, R(1, 22)][i], [1.5, R(3, 19), R(3, 19), 20.5][i], s, s, 'puddle'); }
       decal(r, 'N', 8.4, 1.5, 2, .8, 'scrawl', 'vermelho = seguro'); decal(r, 'S', 12.4, 1.5, 2.2, .8, 'scrawl', 'corre no clarão');
     },
-    boiler(r){ free(r, 2, 2.2, 'tank', .4); free(r, 4.6, 1.8, 'tank', 0); F.pipes.push({ a:[11, 2.7, 7.2], b:[11, 3.4, 7.2], r:.12 }, { a:[13.6, 2.7, 6.8], b:[13.6, 3.4, 6.8], r:.12 }, { a:[9.2, 3.3, 7.2], b:[15.8, 3.3, 7.2], r:.12 }, { a:[9.3, 1, 5.4], b:[9.3, 1, 13.6], r:.07 }); wall(r, 'S', 1.4, 'utility_box_01'); shelf(r, 'S', 3); wall(r, 'E', 7.6, 'barrel_stove', { spot:{} }); free(r, 1.3, 6.6, 'wooden_crate_01', 1.3, { spot:{} }); lockers(r, 'S', 5, 1); stains(r, 4); leaks(r); },
+    boiler(r){ free(r, 2, 2.2, 'tank', .4); free(r, 4.6, 1.8, 'tank', 0); F.pipes.push({ a:[11, 2.7, 7.2], b:[11, 3.4, 7.2], r:.12 }, { a:[13.6, 2.7, 6.8], b:[13.6, 3.4, 6.8], r:.12 }, { a:[9.2, 3.3, 7.2], b:[15.8, 3.3, 7.2], r:.12 }, { a:[9.3, 1, 5.4], b:[9.3, 1, 13.6], r:.07 }); wall(r, 'S', 1.4, 'utility_box_01'); shelf(r, 'S', 3); wall(r, 'E', 7.6, 'barrel_stove'); free(r, 1.3, 6.6, 'wooden_crate_01', 1.3, { spot:{} }); lockers(r, 'S', 5, 1); stains(r, 4); leaks(r); },
     deskpile(r){
       for (let k = 0; k < 16; k++){ const x = 1.2 + (k % 4)*.95, z = 1 + ((k/4) | 0)*1.05; const p = free(r, x + R(-.1, .1), z, 'SchoolDesk_01', R(-.3, .3)); if (p && rng() < .75) on(p, 'SchoolDesk_01', R(-.05, .05), 0, { tiltX:PI, top:1.76, rot:R(-.3, .3) }); if (p && k % 5 === 0) spot(p); }
       for (let k = 0; k < 5; k++) free(r, 5.6 + R(-.4, .4), 1.2 + k*1, 'SchoolChair_01', R(0, 6)); lockers(r, 'S', 6, 1); papers(r, 8); decal(r, 'N', 5.4, 1.6, 2, .8, 'scrawl', 'uma pra cada um');
     },
-    plates(r){ for (const x of [2.2, 4.5, 6.8]) for (const z of [2.6, 4.6, 6.4]){ const p = free(r, x, z, 'worn_metal_rack', PI/2); if (p){ for (const y of [.42, .88, 1.36]) for (const d of [-.25, .2]) if (rng() < .8) on(p, 'platebox', d, 0, { top:y, rot:R(-.1, .1) }); if (rng() < .7) spot(p, 0, .2, .92); } }
+    plates(r){ for (const x of [2.2, 4.5, 6.8]) for (const z of [2.6, 4.6, 6.4]){ const p = free(r, x, z, 'worn_metal_rack', PI/2); if (p){ for (const y of BOARDS.worn_metal_rack) for (const d of [-.25, .2]) if (rng() < .8) on(p, 'platebox', d, 0, { top:y, rot:R(-.1, .1) }); if (rng() < .7) spot(p, 0, .2, .92); } }
       const t = wall(r, 'E', 7.6, 'WoodenTable_01', { spot:{} }); on(t, 'platebox', .5, 0); lockers(r, 'W', 8, 1); leaks(r); },
-    waiting(r){ for (let k = 0; k < 5; k++){ if (k !== 2) wall(r, 'N', 1 + k*1.6, 'painted_wooden_bench'); wall(r, 'S', 1 + k*1.6, 'painted_wooden_bench', { spot:k % 2 ? { y:.47 } : null }); } photos(r, 'S', .8, 8.4, 1.75, .95); photos(r, 'N', .8, 3.4, 1.75, .95); free(r, 4.5, 3.6, 'WoodenTable_01', 0, { spot:{} }) ; wall(r, 'E', 5.6, 'vintage_grandfather_clock_01'); papers(r, 6); leaks(r); },
+    waiting(r){ for (let k = 0; k < 5; k++){ if (k !== 2) wall(r, 'N', 1 + k*1.6, 'painted_wooden_bench'); wall(r, 'S', 1 + k*1.6, 'painted_wooden_bench', { spot:k % 2 ? { y:.655 } : null }); } photos(r, 'S', .8, 8.4, 1.75, .95); photos(r, 'N', .8, 3.4, 1.75, .95); free(r, 4.5, 3.6, 'WoodenTable_01', 0, { spot:{} }) ; wall(r, 'E', 5.6, 'vintage_grandfather_clock_01'); papers(r, 6); leaks(r); },
     laundry(r){ for (let k = 0; k < 4; k++) wall(r, 'W', 1 + k*.85, 'washer', { spot:k === 1 ? {} : null }); wall(r, 'E', 7.4, 'sinks'); free(r, 3.2, 5.4, 'uniforms', .3); wall(r, 'S', 1.6, 'worn_metal_rack') && box3(F.props.at(-1)); lockers(r, 'S', 4.8, 1); stains(r, 5); leaks(r); },
     darkroom(r){ for (const z of [2, 4.4]){ const c = wall(r, 'E', z, 'counter', { size:[1.9, .9, .7] }); on(c, 'enlarger', -.4, 0); spot(c, .6, 0); } const c = wall(r, 'N', 4, 'counter', { size:[2.6, .9, .65] }); on(c, 'tray', -.8, 0); on(c, 'tray', -.1, 0); on(c, 'bleach_bottle', .6, -.1); spot(c, 1, 0); wall(r, 'W', 8, 'sinks'); free(r, 5.4, 8.2, 'printline', 0, { solid:false }); shelf(r, 'E', 7.6); lockers(r, 'S', 1.4, 1); stains(r, 3); },
-    drying(r){ for (const z of [1.7, 3, 4.3, 5.4]) free(r, 4.2, z, 'printline', 0, { solid:false }); free(r, 4.2, 2.4, 'WoodenTable_01', 0, { spot:{} }); wall(r, 'E', 4, 'drawer_cabinet', { spot:{ y:.98 } }); shelf(r, 'S', 1.6); lockers(r, 'N', 1.2, 1); papers(r, 7); },
-    bedroom(r){ wall(r, 'E', 1.5, 'bed') && spot(F.props.at(-1), 0, .3, .55); const n = wall(r, 'E', 2.7, 'WoodenTable_01', { scale:.7, spot:{} }); on(n, 'vintage_video_camera', .3, 0); wall(r, 'E', 5, 'vintage_cabinet_01', { spot:{ y:.94 } }); const d = free(r, 2.8, 5.4, 'metal_office_desk', PI); spot(d, .5, 0); on(d, 'Camera_01', -.3, 0, { rot:.5 }); on(d, 'desk_lamp_arm_01', -.8, -.1); free(r, 2.8, 6.3, 'GreenChair_01', PI); hang(r, 'N', 2.4, 'portrait', 1.7, { data:{ who:'celeste' } }); { const p = wall(r, 'N', 3.7, 'wardrobe'); if (p) F.lockers.push({ ...pick(p), room:r.k }); } papers(r, 5); leaks(r); },
+    drying(r){ for (const z of [1.7, 3, 4.3, 5.4]) free(r, 4.2, z, 'printline', 0, { solid:false }); free(r, 4.2, 2.4, 'WoodenTable_01', 0, { spot:{} }); wall(r, 'E', 4, 'drawer_cabinet', { spot:{ y:1.015 } }); shelf(r, 'S', 1.6); lockers(r, 'N', 1.2, 1); papers(r, 7); },
+    bedroom(r){ wall(r, 'E', 1.5, 'bed') && spot(F.props.at(-1), 0, .3, .53); const n = wall(r, 'E', 2.7, 'WoodenTable_01', { scale:.7, spot:{} }); on(n, 'vintage_video_camera', .3, 0); wall(r, 'E', 5, 'vintage_cabinet_01', { spot:{ y:.91 } }); const d = free(r, 2.8, 5.4, 'metal_office_desk', PI); spot(d, .5, 0); on(d, 'Camera_01', -.3, 0, { rot:.5 }); on(d, 'desk_lamp_arm_01', -.8, -.1); free(r, 2.8, 6.3, 'GreenChair_01', PI); hang(r, 'N', 2.4, 'portrait', 1.7, { data:{ who:'celeste' } }); { const p = wall(r, 'N', 3.7, 'wardrobe'); if (p) F.lockers.push({ ...pick(p), room:r.k }); } papers(r, 5); leaks(r); },
     studio(r){
       free(r, 8.5, 7.9, 'backdrop', PI); put('wooden_stool_01', 18.5, 30.6, 0, { room:r.k, force:true });
       for (const [x, q] of [[5.4, -2.5], [11.6, 2.5]]) free(r, x, 5.2, 'tripodlight', q); photos(r, 'W', 1.2, 8, 1.8, 1.05); photos(r, 'E', 1.2, 8, 1.8, 1.05); photos(r, 'W', 1.2, 8, 2.6, 1.05); photos(r, 'E', 1.2, 8, 2.6, 1.05);
@@ -218,8 +220,8 @@ export function furnish(F, put, rng, keep){
   };
   const dir2 = f => f === 'N' || f === 'S';
   const pick = p => ({ x:p.x, z:p.z, rot:p.rot, prop:p });
-  function books(p, thin){ if (!p) return; const s = p.scale; for (const y of (thin ? [.1, .38, .66, .95, 1.23, 1.52] : [.12, .43, .75, 1.07, 1.4])) if (rng() < .72) on(p, 'bookrow', R(-.12, .12), thin ? .13 : .03, { top:p.y + y*s, scale:thin ? .82 : 1, rot:0, data:{ n:rng.int(0, 3) } }); if (rng() < .3) spot(p, 0, .1, .79); return p; }
-  function box3(p){ if (!p) return; for (const y of [.4, .86, 1.34]) if (rng() < .8) on(p, 'cardboard_box_01', R(-.2, .2), 0, { top:y, rot:R(-.2, .2), scale:.95 }); spot(p, .2, .15, .92); return p; }
+  function books(p, thin){ if (!p) return; const s = p.scale; const w = thin ? .47 : .635; for (const y of BOARDS[thin ? 'Shelf_01' : 'wooden_bookshelf_worn']) if (rng() < .8) on(p, 'bookrow', 0, thin ? .10 : .12, { top:p.y + y*s, scale:s, rot:0, data:{ n:rng.int(0, 5), w } }); if (!thin && rng() < .3) spot(p, 0, .24, BOARDS.wooden_bookshelf_worn[3]*s); return p; }
+  function box3(p){ if (!p) return; for (const y of BOARDS.worn_metal_rack) if (rng() < .8) on(p, 'cardboard_box_01', R(-.2, .2), 0, { top:y, rot:R(-.2, .2), scale:.95 }); spot(p, .2, .15, .92); return p; }
   function stair(r, up, exit){
     // lance de escada encostado na parede do fundo: o andar troca ao chegar no pé dele
     const q = r.box, d = F.doors.find(d => (d.a === r.k || d.b === r.k)), far = d.axis === 'z' ? (d.line < (q.z0 + q.z1)/2 ? 'S' : 'N') : (d.line < (q.x0 + q.x1)/2 ? 'E' : 'W');
@@ -255,7 +257,7 @@ export function furnish(F, put, rng, keep){
     const ph = () => ({ data:{ n:rng.int(0, 7) }, tiltZ:R(-.03, .03) });
     if (F.id === 'terreo'){
       L(14.8, 7, 'N', 3); L(20.6, 7, 'N', 2); L(13, 21, 'S', 2); L(8, 12, 'W', 3); L(28, 18, 'E', 2); L(26.4, 21, 'S', 1);
-      put('fountain', 12.2, 7.3, 0, { room:r.k }); put('painted_wooden_bench', 22.6, 20.66, PI, { room:r.k, spot:{ y:.47 } }); put('painted_wooden_bench', 8.36, 16, PI/2, { room:r.k, spot:{ y:.47 } });
+      put('fountain', 12.2, 7.3, 0, { room:r.k }); put('painted_wooden_bench', 22.6, 20.66, PI, { room:r.k, spot:{ y:.655 } }); put('painted_wooden_bench', 8.36, 16, PI/2, { room:r.k, spot:{ y:.655 } });
       H(17.8, 7, 'N', 'cork', 0, { data:{ n:1 } }); H(24.6, 7, 'N', 'photo', 1.75, ph()); H(8, 15, 'W', 'photo', 1.75, ph()); H(28, 12.2, 'E', 'photo', 1.75, ph()); H(28, 13.6, 'E', 'photo', 1.75, ph()); H(13.4, 21, 'S', 'wall_clock', 2.5);
       put('wheelchair_01', 9.1, 19, 2.3, { room:r.k }); put('metal_stool_01', 26.6, 18.6, 0, { room:r.k, tiltZ:PI/2, y:.18, solid:false }); put('SchoolChair_01', 21, 18.7, 1, { room:r.k }); put('trashbag', 27.4, 7.6, 0, { room:r.k });
       D(10.4, 21, 'S', 2, .8, 1.5, 'scrawl', 'passarinho cantou? corre.');
@@ -263,7 +265,7 @@ export function furnish(F, put, rng, keep){
       for (const [x, z, s] of [[11.4, 9.3, 1.8], [24.4, 18.6, 2], [10.4, 14, 1.6], [25.6, 12, 1.5]]) F.decals.push({ x, z, y:.006, rot:R(0, 6), w:s, h:s, kind:'puddle', room:r.k, floor:true });
     } else if (F.id === 'andar1'){
       L(6, 7, 'N', 3); L(16, 7, 'N', 4); L(26, 7, 'N', 3); L(36.4, 7, 'N', 2); L(8, 20, 'S', 3); L(14.2, 20, 'S', 4); L(33.6, 20, 'S', 2); L(3, 12, 'E', 3); L(18, 11.5, 'W', 2); L(40, 11, 'E', 2);
-      put('fountain', 2.2, 7.3, 0, { room:r.k }); put('painted_wooden_bench', 11, 7.35, 0, { room:r.k, spot:{ y:.47 } }); put('painted_wooden_bench', 22.8, 19.66, PI, { room:r.k, spot:{ y:.47 } }); put('SchoolDesk_01', 28, 17.5, .3, { room:r.k, spot:{} }); put('SchoolChair_01', 27.2, 17.6, 2, { room:r.k }); put('SchoolDesk_01', 1, 18.8, 1.2, { room:r.k, spot:{} });
+      put('fountain', 2.2, 7.3, 0, { room:r.k }); put('painted_wooden_bench', 11, 7.35, 0, { room:r.k, spot:{ y:.655 } }); put('painted_wooden_bench', 22.8, 19.66, PI, { room:r.k, spot:{ y:.655 } }); put('SchoolDesk_01', 28, 17.5, .3, { room:r.k, spot:{} }); put('SchoolChair_01', 27.2, 17.6, 2, { room:r.k }); put('SchoolDesk_01', 1, 18.8, 1.2, { room:r.k, spot:{} });
       for (const [x, z, s] of [[12, 7, 'N'], [22, 7, 'N'], [32, 7, 'N'], [10.4, 10, 'S'], [16, 10, 'S'], [27.4, 10, 'S'], [34, 10, 'S'], [7.4, 17, 'N'], [11.6, 17, 'N'], [23.4, 17, 'N'], [35, 17, 'N']]) H(x, z, s, 'photo', 1.75, ph()); H(29.8, 7, 'N', 'cork', 0, { data:{ n:2 } }); H(18.6, 17, 'N', 'wall_clock', 2.5); H(4, 20, 'S', 'cork', 0, { data:{ n:0 } });
       D(26, 10, 'S', 2, .8, 1.5, 'scrawl', 'faltam os que faltam'); D(21, 15.6, 'E', 1.6, .8, 1.5, 'scrawl', 'não olha pra lente');
       for (let k = 0; k < 16; k++) F.decals.push({ x:R(1, 39), z:rng.pick([8.5, 18.5]) + R(-1, 1), y:.005, rot:R(0, 6), w:.3, h:.42, kind:'paper', room:r.k, floor:true });

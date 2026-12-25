@@ -10,7 +10,7 @@ const v4 = n => Array.from({ length:n }, () => new THREE.Vector4());
 export function lightUniforms(){
   return { tLM:{ value:null }, tProbe:{ value:null }, uPD:{ value:new THREE.Vector4(1, 1, 1, 1) }, uG:{ value:Array.from({ length:5 }, () => new THREE.Vector3()) },
     uLP:{ value:v4(LN) }, uLC:{ value:v4(LN) }, uLD:{ value:v4(LN) }, tVis:{ value:null },
-    uSP:{ value:v4(SN) }, uSC:{ value:v4(SN) }, uSB:{ value:v4(SN) }, tNoise:{ value:null }, uTime:{ value:0 }, uWet:{ value:1 } };
+    uSP:{ value:v4(SN) }, uSC:{ value:v4(SN) }, uSB:{ value:v4(SN) }, tNoise:{ value:null }, uTime:{ value:0 }, uWet:{ value:1 }, uTP:{ value:new THREE.Vector3() }, uTD:{ value:new THREE.Vector3(0, 0, -1) }, uTC:{ value:new THREE.Color(0, 0, 0) } };
 }
 const VERT_PARS = `
 varying vec3 vWP;
@@ -222,6 +222,20 @@ export function propMaterial(LU, lib, name, defs = {}){
     emit:k.sheen ? 'totalEmissiveRadiance += diffuseColor.rgb*pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.)*.25*vec3(jvLum(vAmb));' : '' });
 }
 export function picMaterial(LU, tex, o = {}){ return patch(new THREE.MeshStandardMaterial({ map:tex, vertexColors:true, roughness:o.rough ?? .55, side:o.side ?? THREE.FrontSide, transparent:!!o.alpha, alphaTest:o.alphaTest || 0, depthWrite:!o.alpha, polygonOffset:!!o.alpha, polygonOffsetFactor:-2, polygonOffsetUnits:-2 }), LU, { key:'pic' + (o.key || ''), defines:o.defs || {}, map:o.map, uniforms:o.uniforms, fpars:o.fpars, emit:o.emit }); }
+/* poça: espelha a sala. O raio refletido acha a parede ou o teto da sala; a cor ali vem das sondas de luz mais o facho da lanterna */
+export function puddleMaterial(LU, tex){
+  return patch(new THREE.MeshStandardMaterial({ map:tex, vertexColors:true, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 }), LU, { key:'poca', defines:{ JV_CX:1 },
+    vpars:'flat varying vec4 vBx; varying vec2 vPu;', vbegin:'vBx = aBox; vPu = uv;',
+    fpars:`flat varying vec4 vBx; varying vec2 vPu; uniform highp sampler3D tProbe; uniform vec4 uPD; uniform vec3 uTP, uTD, uTC;
+      vec3 jvAt(vec3 p){ float ly = clamp(p.y < .8 ? (p.y - .15)/.65 : p.y < 1.6 ? 1. + (p.y - .8)/.8 : 2. + (p.y - 1.6), 0., 3.); vec2 q = vec2(p.x/uPD.x, p.z/uPD.z); vec3 a = texture(tProbe, vec3(q, (8. + ly + .5)/24.)).rgb, b = texture(tProbe, vec3(q, (20. + ly + .5)/24.)).rgb; a *= a*4.; b *= b*4.; return uG[0]*a.r + uG[1]*a.g + uG[2]*a.b + uG[3]*b.r + uG[4]*b.g; }`,
+    map:`float pocaA; vec3 pocaR = vec3(0.); { vec2 u = vPu*2. - 1.; float n = texture2D(tNoise, vWP.xz*.17).r*.6 + texture2D(tNoise, vWP.xz*.71).g*.4, r = length(u) + (n - .5)*1.15; pocaA = smoothstep(.70, .52, r); float borda = smoothstep(.95, .62, r)*(1. - pocaA);
+      vec2 w1 = texture2D(tNoise, vWP.xz*.9 + uTime*.003).rg - .5, w2 = texture2D(tNoise, vWP.xz*2.3 - uTime*.005).ba - .5; vec3 N = normalize(vec3((w1.x + w2.x*.5)*.022, 1., (w1.y + w2.y*.5)*.022)), V = normalize(cameraPosition - vWP), R = reflect(-V, N);
+      vec3 lo = vec3(vBx.x, 0., vBx.y) + .12, hi = vec3(vBx.z, 3.2, vBx.w) - .12, t3 = max((hi - vWP)/R, (lo - vWP)/R); float t = min(min(t3.x, t3.z), t3.y); vec3 h = clamp(vWP + R*t, lo, hi); bool teto = t3.y <= min(t3.x, t3.z);
+      float g = texture2D(tNoise, (h.xz + h.y)*.31).r; vec3 alb = teto ? vec3(.40, .37, .32)*(.6 + .8*g) : (h.y < 1.32 ? vec3(.10, .11, .09) : vec3(.44, .40, .30))*(.55 + .9*g); vec3 L = jvAt(h)*.9;
+      vec3 d = h - uTP; float dl = length(d), c = dot(d/dl, uTD); L += uTC*smoothstep(.72, .86, c)*(.35 + .65*smoothstep(.80, .97, c))/(dl*dl + 1.)*.30;
+      float F = .025 + .975*pow(1. - clamp(dot(N, V), 0., 1.), 5.); pocaR = alb*L*F*2.8; gRough = .06; gOcc = 1.; diffuseColor = vec4(vec3(.012, .011, .009), max(pocaA*.80, borda*.30)); }`,
+    rough:'float roughnessFactor = mix(.75, .05, pocaA);', normal:'normal = normalize(mix(normal, normalize((viewMatrix*vec4(N0, 0.)).xyz), pocaA));'.replace('N0', 'vec3((texture2D(tNoise, vWP.xz*.9 + uTime*.003).rg - .5)*.03, 1.).xzy'), emit:'totalEmissiveRadiance += pocaR*pocaA/max(diffuseColor.a, .05);' });
+}
 export function glbMaterial(LU, src){ const m = src.clone(); m.envMapIntensity = 0; return patch(m, LU, { key:'glb', rough:'#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor, .08, 1.);' }); }
 export function lampMaterial(LU, uEm){ return patch(new THREE.MeshStandardMaterial({ color:0x999488, roughness:.3 }), LU, { key:'lamp', defines:{ JV_LAMP:1 }, uniforms:{ uEm }, fpars:'uniform vec3 uEm[6];', emit:'totalEmissiveRadiance += uEm[int(vLamp + .5)];' }); }
 /* ---------- vidro das janelas: noite, chuva e relâmpago lá fora ---------- */

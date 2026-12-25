@@ -10,7 +10,7 @@ await MeshoptEncoder.ready; await MeshoptDecoder.ready; await MeshoptSimplifier.
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder':MeshoptEncoder, 'meshopt.decoder':MeshoptDecoder });
 // triângulos desejados por modelo (padrão 1800)
 const TRI = { Camera_01:3500, wheelchair_01:5000, vintage_microscope:3000, filmstrip_projector_8mm:4000, chemistry_set:4500, marble_bust_01:3000, vintage_cabinet_01:3000,
-  book_encyclopedia_set_01:900, concrete_cat_statue:2000, barrel_stove:2000, ornate_mirror_01:2200, WetFloorSign_01:300, power_box_01:2200, old_gas_mask:2500, modular_industrial_pipes_01:4000,
+  concrete_cat_statue:2000, barrel_stove:2000, ornate_mirror_01:2200, WetFloorSign_01:300, power_box_01:2200, old_gas_mask:2500, modular_industrial_pipes_01:4000,
   SchoolChair_01:1100, SchoolDesk_01:900, plastic_monobloc_chair_01:900, metal_office_desk:1500, mounted_fluorescent_lights:900, industrial_caged_sconce:1600, caged_hanging_light:1500, hanging_industrial_lamp:900 };
 const BIG = new Set(['Camera_01','marble_bust_01','ornate_mirror_01','filmstrip_projector_8mm','wooden_bookshelf_worn','metal_office_desk','SchoolDesk_01','vintage_cabinet_01','drawer_cabinet','standing_chalkboard_01']);
 const names = fs.readdirSync(IN).sort().filter((_, i) => i % total == part);
