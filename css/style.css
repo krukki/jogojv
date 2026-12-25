@@ -73,7 +73,7 @@ button{background:none;border:0;cursor:pointer;touch-action:manipulation}
 .film:before{top:5px}.film:after{bottom:5px}
 .fr{position:relative;width:clamp(128px,calc(var(--vw)*13.2),214px);text-align:left;padding:0;margin-right:7px;color:var(--p)}
 .fr img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;filter:grayscale(1) contrast(1.05) brightness(.72);transition:filter .2s;pointer-events:none}
-.fr span{position:absolute;left:9px;bottom:6px;font-size:clamp(15px,calc(var(--vw)*1.4),21px);font-weight:600;font-stretch:88%;text-shadow:0 1px 4px #000,0 0 14px #000}
+.fr span{position:absolute;left:9px;bottom:6px;font-size:clamp(15px,calc(var(--vw)*1.4),21px);font-weight:600;font-stretch:88%;text-shadow:0 1px 4px #000,0 0 14px #000}.fr small{display:block;font-size:.68em;font-weight:500;color:var(--p)}
 .fr svg{position:absolute;inset:-13px -10px;width:calc(100% + 20px);height:calc(100% + 26px);overflow:visible;pointer-events:none;z-index:2}
 .fr path{fill:none;stroke:var(--l);stroke-width:4.5;stroke-linecap:round;stroke-dasharray:1200;stroke-dashoffset:1200;opacity:.95}
 .fr:hover path,.fr:focus-visible path,.fr.sel path{stroke-dashoffset:0;transition:stroke-dashoffset .38s ease-out}
@@ -146,4 +146,5 @@ body.touch .film{overflow-x:auto;width:auto;max-width:none;margin-right:calc(var
 /* com a tela girada, arrastar para rolar é outro eixo: deixa os dois */
 body.rot .scr,body.rot .film,body.rot .paper{touch-action:pan-x pan-y}
 @media (max-height:460px){.scr{padding:18px 5%}.title{gap:10px}.paper p{font-size:19px;line-height:1.35}.paper{padding:22px 26px;width:min(92%,560px)}.fr{width:132px}.pad output b{height:42px;font-size:26px}.pad .n button{height:38px}.pad output{margin-bottom:10px}.pad>div{padding:12px}}
+body.letrao #subs{font-size:25px}body.letrao.touch #subs{font-size:18px}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}

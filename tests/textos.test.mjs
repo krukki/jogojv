@@ -35,6 +35,6 @@ test('um save estragado não impede o jogo de abrir, e um save bom passa intacto
   for (const s of [null, 7, [], 'x', { run:{ floor:9 } }, { run:{ floor:'2' } }, { run:5, pages:null, ends:7, opts:{ fov:'x', vol:9, quality:'ultra' } }, { run:{ floor:2 } }]){
     const r = limpa(s); assert.ok(r.run === null || FLOORS[r.run.floor] && LEVELS[r.run.level] && Array.isArray(r.run.kept) && r.run.stats.t === 0); assert.ok(Array.isArray(r.pages) && Array.isArray(r.ends)); assert.equal(r.opts.fov, 66); assert.ok(r.opts.vol <= 1); assert.equal(r.opts.quality, '');
   }
-  const bom = { opts:{ sens:1.4, fov:80, vol:.5, gamma:1.1, quality:'media', subs:false, soft:true, shake:false, name:'Ana' }, run:{ floor:4, level:'dificil', seed:33, kept:['t1'], filter:1, bulbs:2, stats:{ t:90, joao:1, shots:2, blur:3 } }, pages:['t1'], ends:['pose'], seen:{ a:1 }, autoQ:'baixa' };
+  const bom = { opts:{ sens:1.4, fov:80, vol:.5, gamma:1.1, quality:'media', subs:false, big:true, soft:true, shake:false, invert:true, tog:true, name:'Ana' }, run:{ floor:4, level:'dificil', seed:33, kept:['t1'], filter:1, bulbs:2, stats:{ t:90, joao:1, shots:2, blur:3 } }, pages:['t1'], ends:['pose'], seen:{ a:1 }, autoQ:'baixa' };
   assert.deepEqual(limpa(structuredClone(bom)), bom);
 });

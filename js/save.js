@@ -1,5 +1,5 @@
 /* Preferências e progresso, guardados no navegador. Se o navegador não deixar, o jogo segue sem salvar. */
-const K = 'nao-se-mexa', D = { opts:{ sens:1, fov:66, vol:.9, gamma:1, quality:'', subs:true, soft:false, shake:true, name:'' }, run:null, pages:[], ends:[], seen:{} };
+const K = 'nao-se-mexa', D = { opts:{ sens:1, fov:66, vol:.9, gamma:1, quality:'', subs:true, big:false, soft:false, shake:true, invert:false, tog:false, name:'' }, run:null, pages:[], ends:[], seen:{} };
 const FAIXA = { sens:[.3, 2.5], fov:[55, 90], vol:[0, 1], gamma:[.75, 1.5] }, ANDARES = 5;
 // um save estragado não pode impedir o jogo de abrir: o que não fizer sentido volta ao padrão
 export function limpa(s){
@@ -11,4 +11,6 @@ export function limpa(s){
 }
 let mem; try { mem = limpa(JSON.parse(localStorage.getItem(K) || '{}')); } catch { mem = limpa({}); }
 export const store = mem;
+// de volta ao que veio de fábrica, menos o nome
+export function padrao(){ Object.assign(mem.opts, D.opts, { name:mem.opts.name }); delete mem.autoQ; save(); }
 export function save(){ try { localStorage.setItem(K, JSON.stringify(mem)); } catch {} }
