@@ -37,9 +37,13 @@ Each has its own task (fuses, lab code, slides, developing the plate). Four endi
 
 ## Shape
 - Static site, no build step for players, works on GitHub Pages. Three.js is vendored (no CDN).
-- Floors are ASCII plans, 1 character = 1 m². `js/plan.js` turns them into walls, doors, colliders, nav.
-- `tools/bake` (C++ path tracer) writes one lightmap per floor. Its R, G and B channels are three light
-  groups (moon, always-on lamps, mains power), so lightning and restored power need no extra textures.
+- Floors are lists of room rectangles, doors and furniture (`js/floors.js`, `js/furnish.js`).
+  `js/plan.js` turns them into walls, colliders and nav.
+- `tools/bake` (C++ path tracer) writes one lightmap and one probe grid per floor. Five light groups
+  (moon, always-on, mains, and a flickering set of each lamp group) plus ambient occlusion fit in two
+  stacked halves, so lightning, blackouts and restored power need no extra textures.
+- Mains power is off on the ground floor until the fuses are in. It stays on for every later floor.
+- Anything resting on furniture uses measured surface heights. `tools/conferir.mjs` checks them.
 - Logic modules do not import the renderer, so they are tested in Node.
 - Online keeps the host-authoritative MQTT model. Co-op plays the story. Versus and infection become
   rounds on one chosen floor.

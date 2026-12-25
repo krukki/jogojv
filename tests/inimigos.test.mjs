@@ -34,3 +34,12 @@ for (let f = 0; f < 4; f++) test('partida com robô: ' + FLOORS[f].id, () => {
   console.log(FLOORS[f].id.padEnd(8), `venceu ${win}/12`, `tempo médio ${(sum('t')/12).toFixed(0)}s`, `visto ${sum('spots')}`, `pego ${sum('caught')}`, `clarões ${sum('flashes')}`, `exposto ${sum('exposed')}`, `João ${(sum('joaoTime')/sum('t')*100).toFixed(0)}%`, `Lambe ${(sum('lambeTime')/sum('t')*100).toFixed(0)}%`, `travou ${sum('stuck')}`);
   assert.equal(sum('nan'), 0); assert.ok(R.every(r => r.over), 'alguma partida não terminou: ' + JSON.stringify(R.map(r => r.over?.r || 'nada'))); assert.ok(sum('joaoTime') > 30); if (f > 0) assert.ok(sum('flashes') > 0);
 });
+test('rádio: há um em cada andar, chama o João Vitão, a fita acaba e precisa voltar', () => {
+  for (let f = 0; f < 4; f++){
+    const S = new Sim({ floor:f, seed:5 }), p = S.addPlayer(1); assert.ok(S.radios.length >= 1, FLOORS[f].id + ' sem rádio');
+    for (const R of S.radios){ const T = S.targets().find(t => t.id === 'r' + R.i); let perto = false; for (let a = 0; a < 6.28; a += .2) for (const d of [.7, 1, 1.3]){ const x = T.x + Math.cos(a)*d, z = T.z + Math.sin(a)*d; if (S.F.roomOf(x, z) && findPath(S.F, S.def.start[0], S.def.start[1], x, z, () => true)) perto = true; } assert.ok(perto, FLOORS[f].id + ': não dá para chegar no rádio ' + R.i); }
+    const R = S.radios[0]; p.x = R.x; p.z = R.z; p.safe = 1e9; Object.assign(S.joao, { active:true, state:'ronda', x:S.def.start[0], z:S.def.start[1], life:1e9 });
+    assert.ok(S.act(1, 'r0')); assert.equal(R.on, true); S.stepJoao = () => {}; S.update(1); if (Math.hypot(S.joao.x - R.x, S.joao.z - R.z) < 30){ assert.equal(S.joao.state, 'procura'); assert.deepEqual(S.joao.goal, [R.x, R.z]); }
+    for (let t = 0; t < 26; t += .1) S.update(.1); assert.equal(R.on, false); S.act(1, 'r0'); assert.equal(R.on, false, 'a fita ainda está voltando'); for (let t = 0; t < 36; t += .1) S.update(.1); S.act(1, 'r0'); assert.equal(R.on, true); S.act(1, 'r0'); assert.equal(R.on, false);
+  }
+});

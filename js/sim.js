@@ -25,6 +25,7 @@ export class Sim {
     if (this.mode !== 'historia'){ this.joao.timer = 1e9; this.lambe.timer = 1e9; if (this.mode === 'infeccao' || this.mode === 'versus') this.flags.power = true; }
     if (this.floorN > 0) this.flags.power = true; // a chave geral, religada no térreo, vale para o prédio todo
     if (o.finale) this.flags.revealed = true;
+    this.radios = this.F.props.filter(p => p.model === 'boombox').map((p, i) => ({ i, x:p.x, y:p.y + .2, z:p.z, rot:p.rot, on:false, left:0, rest:0, beat:0 }));
   }
   /* ---------- onde cai cada coisa ---------- */
   place(rng){
@@ -60,6 +61,7 @@ export class Sim {
       case 'ganha': for (const g of v.items){ if (g.type === 'key') this.inv.key.push(g.id); else this.inv[g.type]++; } break;
       case 'liga': this.flags[v.flag] = v.v ?? true; if (v.flag === 'finale') for (const q of this.players.values()) q.shots = 0; // o estúdio começa com três chapas novas
         for (const d of F.doors) if (d.lock?.flag === v.flag){ d.locked = false; if (d.kind === 'grille' || d.kind === 'double'){ d.open = true; d.swing = 1; } } break;
+      case 'radio': this.radios[v.i].on = v.on; break;
       case 'esconde': if (p){ p.hidden = v.i; } break;
       case 'sai': if (p) p.hidden = -1; break;
       case 'preso': if (p){ p.down = true; p.downAt = [v.x, v.z]; p.hidden = -1; } break;
@@ -84,6 +86,7 @@ export class Sim {
     if (F.device && !(this.flags[F.device.id])) T.push({ id:'dev', kind:'device', x:F.device.x + Math.sin(F.device.rot)*.2, y:F.device.y, z:F.device.z + Math.cos(F.device.rot)*.2, r:2, dev:F.device });
     if (d.exit && F.stair[d.exit]){ const s = F.stair[d.exit]; T.push({ id:'saida', kind:'exit', x:s.x - s.dir[0]*.5, y:.9, z:s.z - s.dir[1]*.5, r:2.2 }); }
     for (const p of this.players.values()) if (p.down && !p.gone) T.push({ id:'p' + p.id, kind:'rescue', x:p.x, y:1, z:p.z, r:1.9, who:p });
+    for (const R of this.radios) T.push({ id:'r' + R.i, kind:'radio', x:R.x + Math.sin(R.rot)*.15, y:R.y, z:R.z + Math.cos(R.rot)*.15, r:1.9, radio:R });
     if (this.flags.empty) for (const c of this.choices()) T.push(c);
     return T;
   }
@@ -99,6 +102,7 @@ export class Sim {
       case 'item': this.emit('pega', { id:T.item.id, p:pid }); return true;
       case 'locker': if (p.hidden === T.i){ this.emit('sai', { p:pid, i:T.i }); return true; } if (p.hidden >= 0 || [...this.players.values()].some(q => q.hidden === T.i)) return false; { const J = this.joao, L = this.lambe; const saw = J.active && J.stun <= 0 && Math.hypot(J.x - p.x, J.z - p.z) < 11 && lineOfSight(this.F, J.x, J.z, p.x, p.z); if (saw) p.seenHide = this.t; } this.emit('esconde', { p:pid, i:T.i }); this.noise(p.x, p.z, 3.5); return true;
       case 'device': return this.useDevice(p, T.dev, x);
+      case 'radio': { const R = T.radio; if (!R.on && R.rest > 0){ this.emit('radio', { i:R.i, on:false, volta:1, p:pid }); return true; } this.emit('radio', { i:R.i, on:!R.on, p:pid }); if (R.on){ R.left = 24; R.beat = .8; } else R.rest = 20; return true; }
       case 'exit': { const A = this.alive, v = !p.exit, n = A.filter(q => q === p ? v : q.exit).length; this.emit('espera', { p:pid, v, n, de:A.length }); if (n >= A.length) this.emit('fim', { r:'subiu' }); } return true;
       case 'rescue': this.emit('solto', { p:T.who.id, by:pid }); return true;
       case 'final': if (T.off) return false; this.emit('fim', { r:'final', final:T.id }); return true;
@@ -126,6 +130,8 @@ export class Sim {
   update(dt){
     if (this.over) return; this.t += dt;
     for (const p of this.players.values()){ if (p.down || p.hidden >= 0 || p.role === 'joao') continue; p.noise -= dt; if (p.noise <= 0 && p.speed > .4){ p.noise = .45; this.noise(p.x, p.z, p.crouch ? .8 : p.speed > 3 ? 11 : 3.6); } if (p.exit && this.def.exit){ const s = this.F.stair[this.def.exit]; if (Math.hypot(s.x - p.x, s.z - p.z) > 4) p.exit = false; } }
+    // rádio ligado: chama os dois de longe até a fita acabar
+    for (const R of this.radios){ if (R.on){ if ((R.beat -= dt) <= 0){ R.beat = 2.5; this.noise(R.x, R.z, 30); } if ((R.left -= dt) <= 0){ R.rest = 35; this.emit('radio', { i:R.i, on:false }); } } else R.rest = Math.max(0, R.rest - dt); }
     if (this.mode === 'historia'){ this.stepJoao(dt); this.stepLambe(dt); this.finale(dt); }
     else this.round(dt);
   }

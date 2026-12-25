@@ -110,6 +110,7 @@ input[type=text]:focus{outline:0;border-color:var(--l)}
 .paper{position:relative;width:min(92%,470px);max-height:94%;overflow:auto;padding:40px 38px 34px;color:#26221c;background:#d6ccb2 radial-gradient(circle at 12% 88%,#8a6a3a44,#0000 34%) , #d6ccb2;background-color:#d6ccb2;box-shadow:0 20px 60px #000;transform:rotate(-1.1deg);touch-action:pan-y}
 .paper h4{font:400 15px/1.3 var(--ty);opacity:.72;margin-bottom:1em}.paper p{white-space:pre-line;font-size:25px;line-height:1.5}
 .paper small{display:block;margin-top:1.4em;font:400 14px var(--ui);color:#5a5040}
+.planta{display:grid;justify-items:center;gap:12px;margin:0;transform:rotate(-.5deg)}.planta canvas{max-width:92vw;max-width:calc(var(--vw)*92);max-height:calc(var(--vh)*94 - 72px);box-shadow:0 20px 60px #000}
 /* páginas: folha de contato */
 .sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:9px;margin:.6em 0 1.4em}
 .sheet button{aspect-ratio:3/4;padding:12px;background:#cfc4a8;color:#26221c;text-align:left;font:400 14px/1.25 var(--ty);overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}
@@ -135,7 +136,7 @@ input[type=text]:focus{outline:0;border-color:var(--l)}
 #stick{position:absolute;left:24px;bottom:24px;width:128px;height:128px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #e9e6dc55;pointer-events:none}
 #stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:#e9e6dc55}
 #touch #bAct{right:112px;bottom:26px;width:78px;height:78px;font-size:15px}#bRun{right:28px;bottom:96px}#bCr{right:28px;bottom:22px}#bL{right:104px;bottom:118px}#bB{right:28px;bottom:170px}#bR{right:180px;bottom:104px}
-#touch #bP{right:auto;left:50%;top:10px;width:44px;height:44px;margin-left:-22px}
+#touch #bP{right:auto;left:50%;top:10px;width:44px;height:44px;margin-left:4px}#touch #bM{right:auto;left:50%;top:10px;width:44px;height:44px;margin-left:-48px;font-size:11px}
 body.touch #phone{left:170px;bottom:18px;transform:scale(.8);transform-origin:0 100%}body.touch #bag{right:210px;bottom:14px;transform:scale(.8);transform-origin:100% 100%}
 body.touch #goal{font-size:13px;left:18px;top:14px;max-width:16em}body.touch #shots{right:18px;top:14px}body.touch #prompt{top:60%}body.touch #subs{bottom:28%;font-size:15px}body.touch .kb{display:none}
 body.touch .film{overflow-x:auto;width:auto;max-width:none;margin-right:calc(var(--vw)*-6);touch-action:pan-x}body.touch .fr{flex:none}

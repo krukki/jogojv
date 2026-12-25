@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { FLOORS } from '../js/floors.js'; import { buildFloor, flood, navNearest, navPos, resolveCircle, findPath, lineOfSight } from '../js/plan.js'; import { Sim } from '../js/sim.js'; import { layoutCharts } from '../js/lightmap.js'; import { NOTES } from '../js/story.js';
+import { FLOORS } from '../js/floors.js'; import { buildFloor, flood, navNearest, navPos, resolveCircle, findPath, lineOfSight, groundAt } from '../js/plan.js'; import { Sim, movePlayer } from '../js/sim.js'; import { layoutCharts } from '../js/lightmap.js'; import { NOTES } from '../js/story.js';
 
 for (const [n, def] of FLOORS.entries()) test('andar ' + def.id, async t => {
   const F = buildFloor(def), s = navNearest(F, def.start[0], def.start[1]), all = flood(F, s, () => true).dist;
@@ -24,4 +24,14 @@ for (const [n, def] of FLOORS.entries()) test('andar ' + def.id, async t => {
       for (const [k, v] of Object.entries(def.device.need || {})) assert.equal(S.items.filter(i => i.type === k).length, v);
     }
   });
+});
+test('dá para atravessar toda porta andando, dos dois lados, e subir e descer do palco', () => {
+  for (const def of FLOORS){
+    const F = buildFloor(def), presas = [];
+    const anda = (x, z, tx, tz) => { const p = { x, z, y:groundAt(F, x, z), yaw:0, stam:1, speed:0 }; for (let t = 0; t < 5; t += 1/30){ if (Math.hypot(tx - p.x, tz - p.z) < .25) return true; p.yaw = Math.atan2(-(tx - p.x), -(tz - p.z)); movePlayer(F, p, { f:1, s:0 }, 1/30); } return false; };
+    for (const d of F.doors) if (d.kind !== 'front'){ d.open = true; d.locked = false; }
+    for (const d of F.doors) if (d.kind !== 'front') for (const s of [-1, 1]){ const a = d.axis === 'z' ? [d.x, d.z - s*.7, d.x, d.z + s*.7] : [d.x - s*.7, d.z, d.x + s*.7, d.z]; if (!anda(...a)) presas.push(`${def.id} ${d.a}${d.b} em ${d.x},${d.z} sentido ${s}`); }
+    if (def.id === 'ala') for (const [a, b] of [[18.6, 21.5], [27.4, 24.5]]){ if (!anda(25.9, a, 25.9, b)) presas.push('subir no palco ' + a); if (!anda(25.9, b, 25.9, a)) presas.push('descer do palco ' + a); }
+    assert.deepEqual(presas, []);
+  }
 });

@@ -187,14 +187,16 @@ export function buildFloor(def){
     c.sort((p, q) => p[0] - q[0]); if (c.length && c[0][0] < .9){ s.x = c[0][1]; s.z = c[0][2]; } else F.props = F.props.filter(q => !inside(s, s.x, s.z, q));
   }
 
-  // buraco no piso para a escada que desce
-  for (const h of F.holes) for (let i = F.quads.length - 1; i >= 0; i--){
+  // buraco no piso para a escada que desce, e para o palco, que tem piso próprio mais alto
+  const altos = F.plats.filter(p => !p.ramp && p.room);
+  for (const h of [...F.holes, ...altos]) for (let i = F.quads.length - 1; i >= 0; i--){
     const q = F.quads[i]; if (q.kind !== 'floor') continue;
     const x0 = q.o[0], x1 = x0 + q.w, z1 = q.o[2], z0 = z1 - q.h; if (h.x0 >= x1 || h.x1 <= x0 || h.z0 >= z1 || h.z1 <= z0) continue;
     const part = (a, b, c, d) => { if (b - a > .01 && d - c > .01) F.quads.push({ ...q, o:[a, 0, d], w:b - a, h:d - c }); };
     F.quads.splice(i, 1);
     part(x0, x1, z0, h.z0); part(x0, x1, h.z1, z1); part(x0, h.x0, Math.max(z0, h.z0), Math.min(z1, h.z1)); part(h.x1, x1, Math.max(z0, h.z0), Math.min(z1, h.z1));
   }
+  for (const p of altos) F.quads.push({ o:[p.x0, p.y, p.z1], u:[1, 0, 0], v:[0, 0, -1], w:p.x1 - p.x0, h:p.z1 - p.z0, n:[0, 1, 0], kind:'floor', room:p.room });
 
   F.colliderIndex = indexBoxes(F.colliders, W, H);
   buildNav(F); F.spots = F.spots.filter(p => seen(F, p));
@@ -240,7 +242,7 @@ export function resolveCircle(F, x, z, r, ghost = false){
   }
   return [x, z];
 }
-export const groundAt = (F, x, z) => { let y = 0; for (const p of F.plats) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) y = Math.max(y, p.ramp ? p.y*Math.max(0, Math.min(1, p.ramp === 'x' ? (x - p.x0)/(p.x1 - p.x0) : p.ramp === '-x' ? (p.x1 - x)/(p.x1 - p.x0) : (z - p.z0)/(p.z1 - p.z0))) : p.y); return y; };
+export const groundAt = (F, x, z) => { let y = 0; for (const p of F.plats) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) y = Math.max(y, p.ramp ? p.y*Math.max(0, Math.min(1, p.ramp === 'x' ? (x - p.x0)/(p.x1 - p.x0) : p.ramp === '-x' ? (p.x1 - x)/(p.x1 - p.x0) : p.ramp === '-z' ? (p.z1 - z)/(p.z1 - p.z0) : (z - p.z0)/(p.z1 - p.z0))) : p.y); return y; };
 
 // há linha de visão entre dois pontos? (paredes, portas fechadas e móveis altos bloqueiam)
 export function lineOfSight(F, ax, az, bx, bz, eye = 1.4){
