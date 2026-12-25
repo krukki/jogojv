@@ -20,7 +20,7 @@ O Colégio Santa Otília fechou em 1998, depois da última foto da turma. Você 
 
 No celular os botões aparecem na tela. Controle de videogame também funciona.
 
-São quatro andares, vinte páginas para achar e quatro finais. O jogo salva no fim de cada andar. Com amigos, dá para jogar a história juntos ou escolher um dos dois modos de rodada: **versus** e **infecção**. Quem cria a sala passa o código.
+São quatro andares, vinte páginas para achar e quatro finais. O jogo salva no fim de cada andar. Com amigos, dá para jogar a história juntos ou escolher um dos dois modos de rodada: **Pega-pega** (um de vocês é o João Vitão) e **Contato** (quem ele encosta vira ele). Quem cria a sala passa o código.
 
 ## Rodar no seu computador
 
