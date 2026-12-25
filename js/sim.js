@@ -40,7 +40,7 @@ export class Sim {
     const add = (type, p, x = {}) => { if (!p) throw new Error(`${d.id}: sem lugar para ${type}`); this.items.push({ id:this.nextId++, type, x:p.x, y:p.y, z:p.z, room:p.room, rot:rng()*6.28, ...x }); return p; };
     const it = d.items, key = (it.key || [])[0]?.[0], closed = reach(new Set()), keyed = key ? reach(new Set(F.doors.filter(q => q.lock?.key === key).map(q => q.i))) : closed;
     if (key) add('key', pick(closed, p => p.d < 14 ? .05 : 1), { key });
-    for (const t of PARTS){ const list = this.items.filter(i => STACK.includes(i.type)); for (let n = 0; n < (it[t] || 0); n++){ const p = add(t, pick(keyed.filter(p => !(t !== 'fuse' && t !== 'slide' && p.room === d.device?.room)), d.prefer ? p => spread(list)(p)*(d.prefer.includes(p.room) ? 5 : 1) : spread(list))); list.push(p); } }
+    for (const t of PARTS){ const list = this.items.filter(i => STACK.includes(i.type)); for (let n = 0; n < (it[t] || 0); n++){ const p = add(t, pick(keyed.filter(p => !(t !== 'fuse' && t !== 'slide' && p.room === d.device?.room)), d.prefer ? p => spread(list)(p)*(d.prefer.includes(p.room) ? 14 : 1) : spread(list)), t === 'pedaco' ? { v:n } : {}); list.push(p); } }
     // páginas da história
     if (this.story) for (const n of NOTES[d.id]){ const rooms = n.r; let p = null; for (const rm of rng.shuffle(rooms).concat(rooms)){ p = pick(keyed.filter(q => q.room === rm)); if (p) break; } if (!p) p = pick(keyed); add('note', p, { note:n.id }); }
     // o código do armário: um número em cada sala

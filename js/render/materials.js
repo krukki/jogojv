@@ -259,7 +259,7 @@ export function glassMaterial(LU){
         dr *= 1. - uDia; float drops = smoothstep(.72, .80, texture2D(tNoise, vU*2.7).b)*(1. - uDia);
         vec3 d = normalize(vW - cameraPosition); d.xz += (dr*.35 + drops*.18)*vN2.zx; d.y += drops*.25 + dr*.1; float h = d.y/max(.2, length(d.xz)); float a = atan(d.z, d.x);
         float tree = .10 + .26*texture2D(tNoise, vec2(a*.35, .13)).r + .16*texture2D(tNoise, vec2(a*1.9, .6)).g + .05*texture2D(tNoise, vec2(a*7., .2)).b;
-        float cl = texture2D(tNoise, vec2(a*.16 + uTime*.002, h*.22)).r; vec3 c = uSky*(.35 + 1.1*cl)*(.8 + .7*exp(-abs(h)*3.)); c += uSky*uFlash*(2. + 9.*cl); c = mix(c, uSky*(.85 + .3*cl), uDia); c *= mix(mix(.06, .34, uDia), 1., smoothstep(tree - .012, tree + .02, h));
+        float cl = texture2D(tNoise, vec2(a*.16 + uTime*.002, h*.22)).r; vec3 c = uSky*(.35 + 1.1*cl)*(.8 + .7*exp(-abs(h)*3.)); c += uSky*uFlash*(2. + 9.*cl); c = mix(c, uSky*(.85 + .3*cl), uDia); tree = mix(tree, .04 + tree*.3, uDia); c *= mix(mix(.06, .55, uDia), 1., smoothstep(tree - .012 - uDia*.03, tree + .02 + uDia*.05, h));
         c += uSky*(dr*.5 + drops*.25); gl_FragColor = vec4(c, 1.); }` });
 }
 export { SETS };

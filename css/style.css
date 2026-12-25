@@ -17,6 +17,7 @@ button{background:none;border:0;cursor:pointer;touch-action:manipulation}
 #hud{position:absolute;inset:0;pointer-events:none;text-shadow:0 1px 3px #000,0 0 12px #000a}
 #goal{position:absolute;left:28px;top:24px;max-width:22em;font-size:15px;font-weight:500;font-stretch:88%;opacity:.0;transition:opacity .8s}
 #goal.on{opacity:.92}
+#hud.dia #goal,#hud.dia #prompt,#hud.dia #phone{text-shadow:0 0 2px #000,0 1px 5px #000c,0 0 16px #000a}#hud.dia #sig{color:var(--p)}#hud.dia #shots i{box-shadow:0 0 0 1.5px #0009,0 2px 8px #0007;opacity:.55}#hud.dia #shots i.x{opacity:1}
 #dot{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff9;transition:transform .15s,background .15s}
 #dot.on{transform:scale(2.6);background:var(--p)}
 #sta{position:absolute;left:50%;top:calc(50% + 26px);width:88px;height:2px;margin-left:-44px;opacity:0;transition:opacity .4s}
