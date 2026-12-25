@@ -26,7 +26,7 @@ export class TexLib {
   async ready(){ while (this.pending.length){ const p = this.pending; this.pending = []; await Promise.all(p); } }
 }
 export async function loadImage(url, max = 4096, flip = true){
-  const img = new Image(); img.src = url; await img.decode().catch(() => { throw new Error('não carregou: ' + url); });
+  const img = new Image(); img.crossOrigin = 'anonymous'; img.src = url; await img.decode().catch(() => { throw new Error('não carregou: ' + url); });
   if (img.naturalWidth <= max) return img;
   const c = document.createElement('canvas'), k = max/img.naturalWidth; c.width = max; c.height = Math.round(img.naturalHeight*k);
   const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height); return c;
