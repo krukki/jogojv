@@ -23,7 +23,7 @@ button{background:none;border:0;cursor:pointer;touch-action:manipulation}
 #sta{position:absolute;left:50%;top:calc(50% + 26px);width:88px;height:2px;margin-left:-44px;opacity:0;transition:opacity .4s}
 #sta.on{opacity:.8}#sta i{display:block;height:100%;margin:auto;background:var(--p)}#sta.low i{background:var(--l)}
 #prompt{position:absolute;left:50%;top:58%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;font-size:17px;font-weight:500;white-space:nowrap;text-shadow:0 0 2px #000,0 0 5px #000c,0 1px 14px #000}
-#prompt span{background:#0009;padding:.22em .6em;border-radius:3px}
+#prompt span,#hint span,#subs span{background:#0009;padding:.22em .6em;border-radius:3px}#subs span{-webkit-box-decoration-break:clone;box-decoration-break:clone}#subs{line-height:1.75}
 #prompt kbd,#hint kbd,.keys kbd{display:inline-grid;place-items:center;min-width:1.7em;height:1.7em;padding:0 .4em;font:600 .86em var(--ui);color:#111;background:var(--p);border-radius:3px;text-shadow:none}
 #phone{position:absolute;left:28px;bottom:24px;display:grid;grid-template-columns:auto auto;column-gap:14px;align-items:end;line-height:1}
 #clock{grid-row:1/3;font-size:34px;font-weight:300;font-stretch:78%;font-variant-numeric:tabular-nums}
@@ -44,7 +44,7 @@ button{background:none;border:0;cursor:pointer;touch-action:manipulation}
 #shots i:after{content:"";position:absolute;left:18%;right:18%;top:22%;bottom:-10%;border-radius:48% 48% 0 0/36% 36% 0 0;background:#15110d;opacity:0;filter:blur(5px);transition:opacity 2.4s,filter 2.4s}
 #shots i.x{opacity:1}#shots i.x:after{opacity:1;filter:blur(0)}
 #subs{position:absolute;left:50%;bottom:13%;transform:translateX(-50%);width:min(90%,42em);text-align:center;font-size:18px;font-weight:500;opacity:0;transition:opacity .25s}
-#subs.on{opacity:1}#subs i{color:var(--g);font-style:normal}
+#subs.on{opacity:1}#subs i{color:#c3c7c9;font-style:normal}
 #hint{position:absolute;left:50%;top:70%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;font-size:15px;opacity:0;transition:opacity .5s;white-space:nowrap}
 #hint.on{opacity:.95}
 #round{position:absolute;left:50%;top:20px;transform:translateX(-50%);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;text-align:center}
@@ -141,7 +141,7 @@ input[type=text]:focus{outline:0;border-color:var(--l)}
 #touch #bAct{right:112px;bottom:26px;width:78px;height:78px;font-size:15px}#bRun{right:28px;bottom:96px}#bCr{right:28px;bottom:22px}#bL{right:104px;bottom:118px}#bB{right:28px;bottom:170px}#bR{right:180px;bottom:104px}
 #touch #bP{right:auto;left:50%;top:10px;width:44px;height:44px;margin-left:4px}#touch #bM{right:auto;left:50%;top:10px;width:44px;height:44px;margin-left:-48px;font-size:11px}
 body.touch #phone{left:170px;bottom:18px;transform:scale(.8);transform-origin:0 100%}body.touch #bag{right:210px;bottom:14px;transform:scale(.8);transform-origin:100% 100%}
-body.touch #goal{font-size:13px;left:18px;top:14px;max-width:16em}body.touch #shots{right:18px;top:14px}body.touch #prompt{top:60%}body.touch #subs{bottom:28%;font-size:15px}body.touch .kb,body:not(.touch) .dedo{display:none}.dedo p{margin-bottom:.7em}body.touch #hint{top:22%;padding:.3em .8em;background:#0009;border-radius:3px}
+body.touch #goal{font-size:13px;left:18px;top:14px;max-width:16em}body.touch #shots{right:18px;top:14px}body.touch #prompt{left:158px;right:248px;top:54%;transform:none;justify-content:center;text-align:center;white-space:normal;font-size:15px}body.touch #subs{left:96px;right:96px;width:auto;transform:none;top:62px;bottom:auto;font-size:14px;line-height:1.7}body.touch .kb,body:not(.touch) .dedo{display:none}.dedo p{margin-bottom:.7em}body.touch #hint{left:96px;right:96px;top:36%;transform:none;justify-content:center;text-align:center;white-space:normal;font-size:12.5px}body.touch #hud~#toast{left:158px;right:248px;top:69%;max-width:none;width:fit-content;margin:0 auto;padding:7px 12px;font-size:14px;transform:translateY(-8px)}body.touch #hud~#toast.on{transform:none}body.touch:has(#ui:not(:empty)) #hud~#toast{left:0;right:0;top:12%}
 body.touch .film{overflow-x:auto;width:auto;max-width:none;margin-right:calc(var(--vw)*-6);touch-action:pan-x}body.touch .fr{flex:none}
 /* com a tela girada, arrastar para rolar é outro eixo: deixa os dois */
 body.rot .scr,body.rot .film,body.rot .paper{touch-action:pan-x pan-y}

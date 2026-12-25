@@ -211,7 +211,6 @@ export function furnish(F, put, rng, keep){
     },
     dressing(r){ const t = wall(r, 'N', 5.4, 'counter', { size:[2.2, .78, .5], data:{ table:1 } }); spot(t, .7, 0); on(t, 'boombox', -.55, .02, { rot:.15 }); hang(r, 'N', 5.4, 'mirror'); free(r, 5.4, 1.4, 'wooden_stool_01', 0); for (const z of [4, 5.4]) free(r, 5.8, z, 'uniforms', 0); { const p = wall(r, 'E', 1.3, 'wardrobe'); if (p) F.lockers.push({ ...pick(p), room:r.k }); } wall(r, 'S', 2, 'vintage_suitcase'); wall(r, 'S', 4, 'painted_wooden_cabinet', { spot:{} }); free(r, 1.4, 5.2, 'ArmChair_01', 1.9); papers(r, 6); leaks(r); },
     tunnel(r){
-      const z = y => ({ kind:'pipe', y });
       F.pipes.push({ a:[6.4, 2.38, 2.35], b:[29.6, 2.38, 2.35], r:.09 }, { a:[6.4, 2.2, 2.3], b:[29.6, 2.2, 2.3], r:.05 }, { a:[29.7, 2.4, 2.4], b:[29.7, 2.4, 23.6], r:.11 }, { a:[6.35, 2.4, 2.4], b:[6.35, 2.4, 23.6], r:.08 }, { a:[6.4, 2.36, 23.7], b:[29.6, 2.36, 23.7], r:.1 }, { a:[16.3, 2.45, 5], b:[16.3, 2.45, 21], r:.06 }, { a:[29.55, .1, 12], b:[29.55, 2.4, 12], r:.06 }, { a:[6.4, .1, 16.4], b:[6.4, 2.4, 16.4], r:.05 });
       const L = (x, z0, rot) => { const p = put('locker', x, z0, rot, { room:r.k, tint:2 }); if (p) F.lockers.push({ ...pick(p), room:r.k }); };
       L(12.4, 2.37, 0); L(25.4, 2.37, 0); L(6.37, 12, PI/2); L(29.62, 9.6, -PI/2); L(29.62, 18.2, -PI/2); L(14.6, 23.63, PI); L(25.8, 23.63, PI);
