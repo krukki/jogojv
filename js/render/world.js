@@ -111,7 +111,8 @@ export class WorldView {
     }
     for (const g of [...frames.values(), ...leaves.values()]) for (const part of g.make()){ const b = this.batch(part.geo, this.propMat(part.mat), g.list); if ([...leaves.values()].includes(g)) (this.leafBatches ||= []).push(b); }
     // rodapé: uma tirinha por parede, junto por sala
-    const by = new Map(); for (const t of F.trims){ const h = .09, dp = .014, len = t.u1 - t.u0, g = new THREE.BoxGeometry(t.axis === 'z' ? len : dp, h, t.axis === 'z' ? dp : len).toNonIndexed(), c = t.plane + t.side*dp/2, m = (t.u0 + t.u1)/2; g.translate(t.axis === 'z' ? m : c, h/2, t.axis === 'z' ? c : m);
+    const by = new Map(); for (const t of F.trims){ const h = .09, dp = .014, len = t.u1 - t.u0, g = new THREE.BoxGeometry(t.axis === 'z' ? len : dp, h, t.axis === 'z' ? dp : len).toNonIndexed(), c = t.plane + t.side*dp/2, m = (t.u0 + t.u1)/2; g.translate(t.axis === 'z' ? m : c, h/2, t.axis === 'z' ? c : m); { const N = g.attributes.normal; for (let i = 0; i < N.count; i++) if (N.getY(i) > .5) t.axis === 'z' ? N.setXYZ(i, 0, 0, t.side) : N.setXYZ(i, t.side, 0, 0); } // a quina de cima tem 1 cm: luz de tampo de mesa vira um risco branco
+
       const n = g.attributes.position.count, b = this.rectOf(t.room, t.axis === 'z' ? m : c, t.axis === 'z' ? c : m), bx = new Float32Array(n*4), col = new Float32Array(n*3), dark = ['library', 'gallery', 'reading', 'principal', 'auditorium', 'studio'].includes(F.byKey[t.room].type); for (let i = 0; i < n; i++){ bx.set(b, i*4); col.set(dark ? [.05, .025, .014] : [.10, .09, .075], i*3); } g.setAttribute('aBox', new THREE.BufferAttribute(bx, 4)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); if (!by.has(t.room)) by.set(t.room, []); by.get(t.room).push(g); }
     for (const [room, list] of by){ const g = this.track(mergeGeometries(list)), m = new THREE.Mesh(g, this.propMat('panel')); m.receiveShadow = true; this.scene.add(m); this.roomMeshes.get(room).push(m); }
   }
