@@ -12,7 +12,8 @@ import * as I from './input.js';
 import { Net } from './net.js';
 const $ = U.$, snd = new Snd(), wait = ms => new Promise(r => setTimeout(r, ms)), P2 = Math.PI*2;
 export const G = { state:'boot', ui:'', R:null, sim:null, me:null, my:'h', run:null, t:0 };
-if (new URLSearchParams(location.search).has('teste')) window.G = G;
+const teste = new URLSearchParams(location.search).get('teste'); if (teste != null) window.G = G; // ?teste=rede não desenha: só regras e rede
+if (teste === 'rede') G.parado = 1;
 const net = G.net = new Net(G);
 
 /* ---------- qualidade ---------- */
@@ -35,6 +36,7 @@ function hideGame(){ $('hud').hidden = $('touch').hidden = $('slats').hidden = $
 /* ---------- começar ---------- */
 let mView = null;
 async function menuScene(){ // o saguão vazio atrás do menu
+  if (teste === 'rede') return;
   U.cardOff(); const R = G.R, S = new Sim({ floor:0, seed:7, level:'normal' }); G.menu = null; await R.loadFloor(S.F, () => {}); R.groups = [1, 1, 0, 1, 0]; for (const d of S.F.doors) if (d.kind === 'front') d.open = false; const u = R.post.u; u.fade.value = 0; u.white.value = 0; u.develop.value = 1; u.mono.value = .75; u.fear.value = 0; u.red.value = 0; u.blur.value = 0; u.tired.value = 0; G.menu = { S, t:0 }; if (snd.ctx) snd.musicBox(true); }
 const saveRun = () => { const r = G.run; if (!r || net.on) return; store.run = { floor:r.floor, level:r.level, seed:r.seed, kept:r.kept, filter:r.filter, bulbs:r.bulbs, stats:r.stats }; save(); };
 async function begin(level){ snd.init(); snd.musicBox(false); store.run = null; G.run = { floor:0, level, seed:(Math.random()*4294967295) >>> 0, kept:[], filter:0, bulbs:1, stats:{ t:0, joao:0, shots:0, blur:0 } }; U.close(); G.state = 'intro'; G.ui = 'intro'; await intro(); await startFloor({ flash:true }); }
@@ -50,11 +52,11 @@ export async function startFloor(o = {}){
   const S = new Sim({ floor:r.floor, seed:(r.seed + r.floor*7919 + (r.tries || 0)*104729) >>> 0, level:r.level, kept:r.kept, mode:r.mode || 'historia', guest:net.on && !net.host, time:r.time });
   if (r.filter) S.inv.filter = 1; const list = net.on ? net.players : [{ id:'h', name:'', color:'#e2b04a' }]; for (const p of list) S.addPlayer(p.id, { name:p.name, color:p.color, role:r.joao?.includes(p.id) ? 'joao' : 'aluno' });
   await G.R.loadFloor(S.F, p => U.loading(null, p*.85)); G.sim = S; G.my = net.on ? net.id : 'h'; const me = G.me = S.players.get(G.my); Object.assign(me, { stam:1, vx:0, vz:0, bat:r.floor ? .85 : 1, bulbs:r.bulbs ?? 1, eye:1.62, bob:0, stride:0, red:false, light:me.role !== 'joao', pitch:0, peak:0 }); if (me.role === 'joao'){ const [a, b] = S.hiddenFrom ? S.hiddenFrom({ x:me.x, z:me.z }) : [me.x, me.z]; if (net.host || !net.on){ me.x = a; me.z = b; } else { me.x = a; me.z = b; } }
-  for (const id of [...G.R.mates.keys()]) G.R.dropMate(id); R2().groups = [1, 1, S.flags.power ? 1 : 0, 1, S.flags.power ? 1 : 0]; sync(); if (S.F.def.seal) G.R.items.studio(.5); await G.R.warm(); U.loading(null, 1);
+  for (const id of [...G.R.mates.keys()]) G.R.dropMate(id); R2().groups = [1, 1, S.flags.power ? 1 : 0, 1, S.flags.power ? 1 : 0]; sync(); if (S.F.def.seal) G.R.items.studio(.5); if (teste !== 'rede') await G.R.warm(); U.loading(null, 1);
   if (!o.flash && !net.on) await cardWait(Math.max(300, 3600 - (performance.now() - t0)));
-  U.cardOff(); U.hudReset(); const u = G.R.post.u; u.mono.value = 0; u.red.value = 0; u.fade.value = 0; u.blur.value = 0; G.fx = { develop:0, white:o.flash ? 1.2 : 0, shake:0, fear:0, blur:0, light:0, ring:0, freeze:0 }; Object.assign(G, { state:'play', ui:'', t:0, amb:6, scare:null, seq:null, dead:false, mira:0, first:{}, spoke:0, thunder:9, targ:null, over:null }); G.R.view.visKey = '';
+  U.cardOff(); U.hudReset(); const u = G.R.post.u; u.mono.value = 0; u.expo.value = 1; u.red.value = 0; u.fade.value = 0; u.blur.value = 0; G.fx = { develop:0, white:o.flash ? 1.2 : 0, shake:0, fear:0, blur:0, light:0, ring:0, freeze:0 }; Object.assign(G, { state:'play', ui:'', t:0, amb:6, scare:null, seq:null, dead:false, mira:0, first:{}, spoke:0, thunder:9, targ:null, over:null }); G.R.view.visKey = '';
   $('hud').hidden = false; $('touch').hidden = !document.body.classList.contains('touch'); $('shots').hidden = !(FLOORS[r.floor].lambe || r.mode === 'versus'); $('bR').hidden = !S.inv.filter; $('bB').hidden = me.role === 'joao'; $('bL').hidden = me.role === 'joao'; $('phone').hidden = me.role === 'joao'; I.reset(); I.lock();
-  if (o.flash){ snd.play('clarao', { vol:.8 }); G.first.start = 1; } else snd.play('liquido', { vol:.5 }); saveRun(); G.R.frame(.016, view(0));
+  if (o.flash){ snd.play('clarao', { vol:.8 }); G.first.start = 1; } else snd.play('liquido', { vol:.5 }); saveRun(); if (!G.parado) G.R.frame(.016, view(0));
   if (me.role === 'joao') U.toast(r.mode === 'infeccao' ? 'Você é o João Vitão. Encoste neles.' : 'Você é o João Vitão. Não deixe ninguém sair.', 6000); else if (r.mode) U.toast(r.mode === 'versus' ? 'Um de vocês é o João Vitão. Cumpram o andar e saiam.' : 'Fuja do João Vitão até o tempo acabar.', 6000);
 }
 const R2 = () => G.R;
@@ -161,7 +163,7 @@ function bulb(){ const me = G.me; if (me.role === 'joao' || G.dead || me.hidden 
 I.setup({ playing, resize:() => G.R?.resize(), action:(a, k) => {
   if (a === 'tecla') return G.key ? G.key(k) : false; if (a === 'foco'){ if (G.state === 'play' && !G.ui && !window.G?.semfoco) openPause(); return; } if (a === 'solto'){ if (playing() && performance.now() - (G.uiAt || 0) > 400) openPause(); return; }
   if (a === 'mudo'){ snd.setMuted(!snd.muted); U.toast(snd.muted ? 'Som desligado' : 'Som ligado'); return; }
-  if (a === 'pausa'){ if (playing()) openPause(); else if (G.ui === 'pause') closeUI(); else if (G.ui === 'journal') closeUI(); return; } if (!playing()) return; const me = G.me;
+  if (a === 'pausa'){ const b = $('ui').querySelector('[data-b]'); if (playing()) openPause(); else if (b) b.click(); else if (G.ui === 'pause') closeUI(); return; } if (!playing()) return; const me = G.me;
   if (a.startsWith('gesto')){ if (net.on && me.role !== 'joao'){ me.emote = +a[5]; clearTimeout(G.emT); G.emT = setTimeout(() => me.emote = 0, 3200); U.toast(['', 'Aceno', 'Dança', 'Medo', 'Aponta'][me.emote], 900); } return; }
   if (a === 'usa') use(); else if (a === 'flash') bulb(); else if (a === 'paginas'){ G.ui = 'journal'; I.unlock(); I.reset(); journal(closeUI); }
   else if (a === 'luz' && me.role !== 'joao' && !G.dead){ me.light = !me.light; G.first.luz = 1; snd.play('clique', { vol:.6 }); }
@@ -205,7 +207,7 @@ function ambience(dt){
   G.amb -= dt; if (G.amb < 0){ G.amb = 9 + Math.random()*17; const a = Math.random()*P2, r = 8 + Math.random()*9, x = clamp(me.x + Math.cos(a)*r, 1, F.W - 1), z = clamp(me.z + Math.sin(a)*r, 1, F.H - 1); const L2 = fear < .2 ? ['estalo', 'estalo', 'gota', 'gota', 'range', 'sopro', 'batida', 'passo_madeira'] : ['estalo', 'gota']; const k = L2[(Math.random()*L2.length) | 0]; snd.play(k, { x, z, vol:k === 'batida' ? .5 : .8, max:40 }); if (k === 'passo_madeira') for (let i = 1; i < 5; i++) snd.play(k, { x, z, vol:.7, at:i*.42, max:40 }); }
   if (F.def.moon){ G.thunder -= dt; if (G.thunder < 0){ G.thunder = 24 + Math.random()*34; if (!store.opts.soft) G.R.lightning = .6 + Math.random()*.6; snd.play('trovao', { vol:.35 + Math.random()*.35, at:.5 + Math.random()*1.6 }); } } }
 const fx_ring = () => G.fx.ring > .05 ? lerp(20000, 700, Math.min(1, G.fx.ring)) : 20000;
-function effects(dt){ const u = G.R.post.u, f = G.fx; f.white = Math.max(0, f.white - dt*(f.white > 1 ? 1.4 : 1.05)); f.develop = Math.min(1, f.develop + dt*(G.dead ? .02 : .42)); f.shake = damp(f.shake, 0, 4, dt); f.blur = damp(f.blur, 0, 2.4, dt); f.ring = damp(f.ring, 0, .8, dt); u.white.value = smooth(clamp(f.white, 0, 1)); u.develop.value = f.develop; u.fear.value = f.fear; u.blur.value = f.blur; u.mono.value = damp(u.mono.value, G.dead ? 1 : 0, 2, dt); u.tired.value = damp(u.tired.value, G.me.winded ? 1 : 0, 3, dt); }
+function effects(dt){ const u = G.R.post.u, f = G.fx; f.white = Math.max(0, f.white - dt*(f.white > 1 ? 1.4 : 1.05)); f.develop = Math.min(1, f.develop + dt*(G.dead ? .02 : .42)); f.shake = damp(f.shake, 0, 4, dt); f.blur = damp(f.blur, 0, 2.4, dt); f.ring = damp(f.ring, 0, .8, dt); u.expo.value = damp(u.expo.value, G.me.hidden >= 0 ? 3 : 1, G.me.hidden >= 0 ? 1.1 : 3, dt); u.white.value = smooth(clamp(f.white, 0, 1)); u.develop.value = f.develop; u.fear.value = f.fear; u.blur.value = f.blur; u.mono.value = damp(u.mono.value, G.dead ? 1 : 0, 2, dt); u.tired.value = damp(u.tired.value, G.me.winded ? 1 : 0, 3, dt); }
 // resolução que se ajusta sozinha ao aparelho
 const perf = { n:0, s:0, bad:0 }; function pace(ms){ if (ms > 200) return; perf.s += ms; if (++perf.n < 45) return; const a = perf.s/perf.n, R = G.R; perf.n = perf.s = 0; if (window.G?.fixo) return; if (a > 21 && R.dyn > .5){ R.dyn = Math.max(.5, R.dyn*(a > 32 ? .78 : .88)); R.resize(); } else if (a < 13 && R.dyn < 1){ R.dyn = Math.min(1, R.dyn*1.08); R.resize(); } if (a > 34 && R.dyn <= .5){ if (++perf.bad > 6 && R.qName !== 'baixa' && !store.opts.quality){ perf.bad = -99; store.autoQ = R.qName === 'alta' ? 'media' : 'baixa'; save(); U.toast('Seu aparelho está sofrendo. O próximo andar vem mais leve.'); } } }
 Object.assign(G, { step:dt => step(dt), use, view, act, bulb, inp:I });

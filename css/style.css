@@ -45,7 +45,7 @@ button{background:none;border:0;cursor:pointer;touch-action:manipulation}
 #hint{position:absolute;left:50%;top:70%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;font-size:15px;opacity:0;transition:opacity .5s;white-space:nowrap}
 #hint.on{opacity:.95}
 #round{position:absolute;left:50%;top:20px;transform:translateX(-50%);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;text-align:center}
-#slats{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(#050606 0 7.4%,#0a0c0c 7.4% 7.9%,transparent 7.9% 11%,#050606 11% 11.4%);box-shadow:inset 0 0 140px 60px #000}
+#slats{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(#070808 0 4.6%,#1c211f 4.6% 5.2%,transparent 5.2% 10.4%,#020303 10.4% 11.1%);box-shadow:inset 0 0 120px 30px #000}
 #toast{position:absolute;left:50%;top:15%;transform:translate(-50%,-8px);max-width:min(88%,34em);padding:9px 16px;background:var(--p);color:#14110d;font-weight:500;font-size:16px;text-align:center;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
 #toast.on{opacity:1;transform:translate(-50%,0) rotate(-.4deg)}
 
@@ -89,7 +89,11 @@ button{background:none;border:0;cursor:pointer;touch-action:manipulation}
 .lnk:hover,.lnk:focus-visible{color:#fff;text-decoration:underline;text-decoration-color:var(--l);text-decoration-thickness:4px;text-underline-offset:6px;outline:0}
 .opt{display:grid;grid-template-columns:minmax(9em,15em) minmax(0,20em) 4em;gap:10px 22px;align-items:center;margin:.35em 0;min-height:36px}
 .opt output{color:var(--g);font-variant-numeric:tabular-nums}
-input[type=range]{width:100%;height:28px;accent-color:var(--l);background:none;touch-action:none}
+input[type=range]{width:100%;height:28px;background:none;touch-action:none;-webkit-appearance:none;appearance:none}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:#6b6f72}
+input[type=range]::-moz-range-track{height:2px;background:#6b6f72}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:22px;margin-top:-10px;background:var(--l);border:0;border-radius:0}
+input[type=range]::-moz-range-thumb{width:12px;height:22px;background:var(--l);border:0;border-radius:0}
 .seg{display:flex;flex-wrap:wrap;gap:0;grid-column:2/4}
 .seg button{padding:.42em .85em;box-shadow:inset 0 0 0 1.5px #e9e6dc55;margin-right:-1.5px;font-weight:500}
 .seg button[aria-pressed=true]{background:var(--p);color:#12100d}
