@@ -66,6 +66,8 @@ node --test tests/textos.test.mjs       # o que o jogo diz bate com o que ele fa
 npm i --no-save playwright aedes ws
 node tests/navegador/historia.cjs 0 fuga     # joga de verdade, no navegador (andar 0 a 4; no 4, o final: fuga, pose, queimar ou velar)
 node tests/navegador/celular.cjs             # telas e dedos, com o celular deitado e em pé
+node tests/navegador/som.cjs                 # os sons existem e nada estoura
+node tests/navegador/historia.cjs 0 velar tudo # a história inteira numa partida só
 node tests/navegador/rede.cjs historia       # três pessoas numa sala: historia, versus ou infeccao, e o andar
 
 npm i --no-save @gltf-transform/core @gltf-transform/extensions meshoptimizer

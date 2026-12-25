@@ -69,7 +69,10 @@ export class Snd {
     if (this.ctx){ if (this.ctx.state !== 'running' && !this.paused) this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = this.ctx = new AC({ latencyHint:'interactive' }); if (c.state !== 'running') c.resume();
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
-    this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : this.vol; const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = .003; comp.release.value = .22; this.muf = c.createBiquadFilter(); this.muf.type = 'lowpass'; this.muf.frequency.value = 20000; this.muf.connect(comp); comp.connect(this.master); this.master.connect(c.destination);
+    this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : this.vol; const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = .003; comp.release.value = .22; this.muf = c.createBiquadFilter(); this.muf.type = 'lowpass'; this.muf.frequency.value = 20000; this.muf.connect(comp);
+    // o compressor devolve ganho e, com muita coisa junta, passaria do máximo: daqui em diante a curva dobra de leve e nunca chega a 1
+    const baixa = c.createGain(), teto = c.createWaveShaper(); baixa.gain.value = .25; teto.curve = Float32Array.from({ length:8193 }, (_, i) => { const v = (i/4096 - 1)*4, a = Math.abs(v); return a < .7 ? v : Math.sign(v)*(.7 + .28*Math.tanh((a - .7)/.28)); });
+    comp.connect(baixa); baixa.connect(teto); teto.connect(this.master); this.master.connect(c.destination);
     this.dry = c.createGain(); this.dry.connect(this.muf); this.rev = c.createConvolver(); this.rev.buffer = this.impulse(1.9, 3.1); this.wet = c.createGain(); this.wet.gain.value = .5; this.rev.connect(this.wet); this.wet.connect(this.muf);
     // gera aos poucos, para não travar a tela
     this.ready = (async () => { let t = performance.now(); for (const [k, [n, f]] of Object.entries(MAKE)){ this.B[k] = []; for (let i = 0; i < n; i++){ const a = f(), b = c.createBuffer(1, a.length, SR); b.copyToChannel(a, 0); this.B[k].push(b); if (performance.now() - t > 14){ await new Promise(r => setTimeout(r)); t = performance.now(); } } } })();
