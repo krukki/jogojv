@@ -39,7 +39,7 @@ export const FLOORS = [
     start:[18, 25.6, 'N'], exit:'X',
     device:{ id:'power', kind:'fusebox', room:'Z', side:'N', at:2, need:{ fuse:3 } },
     items:{ key:[['deposito']], fuse:3, battery:4, bulb:1 },
-    joao:{ speed:2.55, first:55, hide:[38,60] }, lambe:null },
+    bell:150, joao:{ speed:2.55, first:55, hide:[38,60] }, lambe:null },
 
   /* ------------------------------------------------------------------ */
   { id:'andar1', name:'Primeiro andar', W:40, H:27, tint:{ E:[.80, .95, 1], P:[.86, 1, .84] }, moon:1.1,
@@ -67,7 +67,7 @@ export const FLOORS = [
     start:[30, 22.4, 'N'], exit:'X',
     device:{ id:'cabinet', kind:'keypad', room:'L', side:'W', at:3.5, code:4, gives:[{ type:'key', id:'ala' }, { type:'filter' }] },
     items:{ battery:4, bulb:2 },
-    joao:{ speed:2.75, first:40, hide:[32,52] }, lambe:{ speed:1.7, first:100, away:[50,75], glimpse:1 } },
+    bell:130, joao:{ speed:2.75, first:40, hide:[32,52] }, lambe:{ speed:1.7, first:100, away:[50,75], glimpse:1 } },
 
   /* ------------------------------------------------------------------ */
   { id:'ala', name:'Ala antiga', W:40, H:30, tint:{ E:[1, .66, .36], P:[1, .8, .55] }, moon:1.2,
@@ -93,7 +93,7 @@ export const FLOORS = [
     start:[4.7, 15, 'E'], exit:'X',
     device:{ id:'projector', kind:'projector', room:'W', x:8.2, y:22, rot:90, need:{ slide:3 } },
     items:{ slide:3, battery:4, bulb:2 },
-    joao:{ speed:2.9, first:35, hide:[28,46] }, lambe:{ speed:1.9, first:70, away:[38,60] } },
+    bell:140, joao:{ speed:2.9, first:35, hide:[28,46] }, lambe:{ speed:1.9, first:70, away:[38,60] } },
 
   /* ------------------------------------------------------------------ */
   { id:'subsolo', name:'Subsolo', W:38, H:33, tint:{ E:[1, .07, .03], P:[1, .75, .45] }, moon:0,

@@ -19,7 +19,7 @@ export class Renderer {
     this.q = QUALITY[quality]; this.qName = quality; const r = this.gl = new THREE.WebGLRenderer({ canvas, antialias:false, powerPreference:'high-performance', stencil:false });
     r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = quality === 'baixa' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; r.info.autoReset = false;
     this.lib = new TexLib(r, this.q.tex); this.texMax = this.q.glb; this.LU = lightUniforms(); this.LU.tNoise.value = noiseTexture(256); this.post = new Post(r, this.q); this.post.u.tNoise.value = this.LU.tNoise.value;
-    this.cam = new THREE.PerspectiveCamera(66, 1, .04, 90); this.cam.rotation.order = 'YXZ'; this.time = 0; this.dyn = 1; this.groups = [1, 1, 0, 1, 0]; this.lightning = 0; this.mates = new Map(); this.clones = new Map(); this.lights = [];
+    this.cam = new THREE.PerspectiveCamera(66, 1, .04, 90); this.cam.rotation.order = 'YXZ'; this.time = 0; this.dyn = 1; this.groups = [1, 1, 0, 1, 0]; this.lightning = 0; this.dim = 1; this.mates = new Map(); this.clones = new Map(); this.lights = [];
     const t = this.torch = new THREE.SpotLight(0xffffff, 0, 44, .80, .04, 1.3); t.map = cookieTexture(); t.castShadow = true; t.shadow.mapSize.set(this.q.shadow, this.q.shadow); t.shadow.camera.near = .12; t.shadow.camera.far = 26; t.shadow.bias = -.0006; t.shadow.normalBias = .018; t.shadow.radius = 2.2; t.shadow.focus = 1.05; /* a máscara cobre o cone inteiro, sem fresta branca na borda */ this.aim = new V3(0, 0, -1);
     this.dust = this.makeDust(); this.setLevels();
   }
@@ -40,6 +40,7 @@ export class Renderer {
   applyLights(dt){ const LU = this.LU, G = LU.uG.value, t = this.time, d = this.F.def, g = this.groups, moon = [.42, .60, 1.0], n = (a, s) => { const x = Math.sin(t*a + s)*Math.sin(t*a*1.73 + s*2.1) + Math.sin(t*a*.37 + s); return x; };
     const f1 = n(9.1, 1) > -.45 ? (Math.sin(t*61) > -.96 ? 1 : .35) : (Math.sin(t*47) > .2 ? .55 : .05), f2 = n(7.3, 4) > -.55 ? 1 : (Math.sin(t*53) > 0 ? .5 : .04);
     const L = this.lightning, mk = .75*(d.moon || 0)*g[0]*(1 + L*22); G[0].set(moon[0]*mk + L*.05, moon[1]*mk + L*.05, moon[2]*mk + L*.06); const E = d.tint.E, P = d.tint.P, k = 1.25; G[1].set(...E).multiplyScalar(k*g[1]); G[2].set(...P).multiplyScalar(k*g[2]); G[3].set(...E).multiplyScalar(k*g[3]*f1); G[4].set(...P).multiplyScalar(k*g[4]*f2);
+    if (this.dim < 1) for (let i = 1; i < 5; i++) G[i].multiplyScalar(this.dim); // apagões
     const e = this.view.uEm.value; e[0].set(0, 0, 0); for (let i = 1; i < 5; i++) e[i].copy(G[i]).multiplyScalar(d.tint.E[1] < .2 && (i === 1 || i === 3) ? 6 : 8); e[5].set(0, 0, 0); this.flick = f1; if (this.view.glass){ this.view.glass.uniforms.uSky.value.set(.05, .075, .125).multiplyScalar(d.moon || 0); this.view.glass.uniforms.uFlash.value = L*30; } }
   // s: { cam:{x,y,z,yaw,pitch,roll}, torch:{on,power,red}, lights:[{x,y,z,range,color,dir,cone}], joao, lambe, mates }
   frame(dt, s){

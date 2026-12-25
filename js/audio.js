@@ -22,6 +22,7 @@ const MAKE = {
   papel:[3, () => { const a = buf(.9); for (let k = 0; k < 9; k++) mix(a, hp(noise(.05 + rnd()*.12, t => Math.exp(-t*(20 + rnd()*30))*(t < .004 ? t/.004 : 1)), 1800 + rnd()*1600), rnd()*.7, .3 + rnd()*.6); return norm(a, .6); }],
   range:[3, () => { const a = buf(1.15); let p = 0; const b = 180 + rnd()*90; for (let i = 0; i < a.length; i++){ const t = i/SR, f = b*(1 + .5*Math.sin(t*3.1 + rnd()*.02) + t*.4); p += f/SR; const s = (p % 1) < .12 ? 1 : 0; a[i] = (s + nz()*.10)*Math.sin(Math.min(1, t/1.1)*Math.PI)*(.5 + .5*Math.sin(t*23 + Math.sin(t*7)*3)); } bp(a, 900, 2.5); return norm(a, .5); }],
   batida:[2, () => { const a = buf(1.1); mix(a, tone(.6, t => 62 + 70*Math.exp(-t*40), t => Math.exp(-t*9))); mix(a, lp(noise(.5, t => Math.exp(-t*22)), 900), 0, 1.4); mix(a, noise(.02, t => Math.exp(-t*200)), 0, .7); mix(a, ring(.7, [[410, .1], [655, .07], [1210, .04]], 9), .01); return norm(a, .95); }],
+  sinal:[1, () => { const a = buf(5.2), hit = ring(.5, [[1420, .5, 9], [1893, .4, 11], [2790, .3, 15], [3640, .2, 20], [710, .25, 8]]); for (let t = 0; t < 3.4; t += .047 + nz()*.004) mix(a, hit, t, .30*(1 - .35*Math.max(0, (t - 2.6)/.8)) + nz()*.05); const b = buf(5.2); for (const [d, g] of [[.09, .4], [.21, .28], [.37, .2], [.6, .13]]) mix(b, a, d, g); mix(a, lp(b, 1500)); return norm(a, .7); }],
   trinco:[2, () => { const a = buf(.3); for (const at of [0, .07 + rnd()*.03]) { mix(a, ring(.12, [[1900 + nz()*200, .5], [3100, .4], [760, .5]], 60), at); mix(a, hp(noise(.02, t => Math.exp(-t*200)), 1500), at, .5); } return norm(a, .5); }],
   trancada:[2, () => { const a = buf(.8); for (let k = 0; k < 6; k++){ const at = k*.095 + rnd()*.03; mix(a, ring(.1, [[1300 + nz()*250, .5], [2400, .3], [210, .9]], 45), at, k === 0 ? 1 : .7); mix(a, lp(noise(.05, t => Math.exp(-t*90)), 1300), at, .6); } return norm(a, .7); }],
   chave:[1, () => { const a = buf(.7); for (let k = 0; k < 9; k++) mix(a, ring(.22, [[3200 + rnd()*2600, .4], [5200 + rnd()*2000, .3], [2100, .15]], 26), k*.045 + rnd()*.04, .3 + rnd()*.6); return norm(a, .4); }],
@@ -62,7 +63,7 @@ export class Snd {
   constructor(){ this.ctx = null; this.muted = false; this.vol = 1; this.B = {}; this.loops = {}; this.last = {}; this.occl = () => 0; this.pos = [0, 0]; }
   // só pode começar depois de um toque ou tecla (regra dos navegadores)
   init(){
-    if (this.ctx){ if (this.ctx.state !== 'running') this.ctx.resume(); return; }
+    if (this.ctx){ if (this.ctx.state !== 'running' && !this.paused) this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = this.ctx = new AC({ latencyHint:'interactive' }); if (c.state !== 'running') c.resume();
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
     this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : this.vol; const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = .003; comp.release.value = .22; this.muf = c.createBiquadFilter(); this.muf.type = 'lowpass'; this.muf.frequency.value = 20000; this.muf.connect(comp); comp.connect(this.master); this.master.connect(c.destination);
@@ -73,7 +74,7 @@ export class Snd {
   }
   impulse(s, d){ const c = this.ctx, b = c.createBuffer(2, SR*s, SR); for (let ch = 0; ch < 2; ch++){ const a = b.getChannelData(ch); for (let i = 0; i < a.length; i++){ const t = i/a.length; a[i] = nz()*Math.pow(1 - t, d)*(i < 900 ? i/900 : 1); } lp(a, 3600); for (let k = 0; k < 9; k++){ const at = Math.floor((.008 + rnd()*.07)*SR); a[at] += (rnd() - .5)*2.4; } } return b; }
   setMuted(m){ this.muted = m; this.gain(); } setVol(v){ this.vol = v; this.gain(); } gain(){ if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : this.vol, this.ctx.currentTime, .04); }
-  suspend(on){ if (this.ctx) on ? this.ctx.suspend() : this.ctx.resume(); }
+  suspend(on){ this.paused = on; if (this.ctx) on ? this.ctx.suspend() : this.ctx.resume(); }
   muffle(f){ if (this.ctx) this.muf.frequency.setTargetAtTime(f, this.ctx.currentTime, .12); }
   listener(x, y, z, yaw){ if (!this.ctx) return; this.pos = [x, z]; const l = this.ctx.listener, t = this.ctx.currentTime, fx = -Math.sin(yaw), fz = -Math.cos(yaw); if (l.positionX){ l.positionX.setTargetAtTime(x, t, .02); l.positionY.setTargetAtTime(y, t, .02); l.positionZ.setTargetAtTime(z, t, .02); l.forwardX.setTargetAtTime(fx, t, .02); l.forwardY.value = 0; l.forwardZ.setTargetAtTime(fz, t, .02); l.upY.value = 1; } else { l.setPosition(x, y, z); l.setOrientation(fx, 0, fz, 0, 1, 0); } }
   chain(o){ // volume → abafado pela parede → posição → saída e eco

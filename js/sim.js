@@ -18,7 +18,7 @@ const STACK = ['fuse', 'slide', 'dev', 'stop', 'fix', 'filter'];
 export class Sim {
   constructor(o){
     this.o = o; this.mode = o.mode || 'historia'; this.floorN = o.floor || 0; this.def = FLOORS[this.floorN]; this.seed = o.seed >>> 0; this.lv = LEVELS[o.level || 'normal']; this.guest = !!o.guest; this.story = this.mode === 'historia';
-    this.F = buildFloor(this.def); this.rng = makeRng(this.seed ^ 0x9e37); this.t = 0; this.ev = []; this.players = new Map(); this.flags = {}; this.inv = { key:[], fuse:0, slide:0, dev:0, stop:0, fix:0, filter:0 }; this.placed = { fuse:0, slide:0, dev:0, stop:0, fix:0 }; this.kept = new Set(o.kept || []);
+    this.F = buildFloor(this.def); this.rng = makeRng(this.seed ^ 0x9e37); this.t = 0; this.bell = (this.def.bell || 0)*(.8 + .4*this.rng()); this.ev = []; this.players = new Map(); this.flags = {}; this.inv = { key:[], fuse:0, slide:0, dev:0, stop:0, fix:0, filter:0 }; this.placed = { fuse:0, slide:0, dev:0, stop:0, fix:0 }; this.kept = new Set(o.kept || []);
     this.items = []; this.nextId = 1; this.place(makeRng(this.seed)); this.over = null;
     const J = this.def.joao; this.joaos = []; this.joao = { active:false, state:'fora', x:0, z:0, yaw:0, speed:0, timer:J ? J.first*this.lv.away : 1e9, path:null, pi:0, repath:0, seen:0, stun:0, heat:0, catches:0, lunge:0 };
     const L = this.def.lambe; this.lambe = { active:false, state:'fora', x:0, z:0, yaw:0, speed:0, timer:L ? L.first*this.lv.away : 1e9, charge:0, shots:0, path:null, pi:0, repath:0, stun:0, pitch:0, target:null };
@@ -57,7 +57,8 @@ export class Sim {
       case 'cai': for (const it of v.items){ if (STACK.includes(it.type) && this.inv[it.type] > 0) this.inv[it.type]--; this.items.push({ ...it }); this.nextId = Math.max(this.nextId, it.id + 1); } break;
       case 'poe': this.placed[v.type] += v.n; this.inv[v.type] -= v.n; break;
       case 'ganha': for (const g of v.items){ if (g.type === 'key') this.inv.key.push(g.id); else this.inv[g.type]++; } break;
-      case 'liga': this.flags[v.flag] = v.v ?? true; for (const d of F.doors) if (d.lock?.flag === v.flag){ d.locked = false; if (d.kind === 'grille' || d.kind === 'double'){ d.open = true; d.swing = 1; } } break;
+      case 'liga': this.flags[v.flag] = v.v ?? true; if (v.flag === 'finale') for (const q of this.players.values()) q.shots = 0; // o estúdio começa com três chapas novas
+        for (const d of F.doors) if (d.lock?.flag === v.flag){ d.locked = false; if (d.kind === 'grille' || d.kind === 'double'){ d.open = true; d.swing = 1; } } break;
       case 'esconde': if (p){ p.hidden = v.i; } break;
       case 'sai': if (p) p.hidden = -1; break;
       case 'preso': if (p){ p.down = true; p.downAt = [v.x, v.z]; p.hidden = -1; } break;
@@ -144,7 +145,7 @@ export class Sim {
   sees(J, p, mult = 1){ if (p.hidden >= 0 || p.safe > this.t || p.down) return false; const d = Math.hypot(p.x - J.x, p.z - J.z), a = Math.atan2(p.x - J.x, p.z - J.z), front = Math.abs(angDiff(J.yaw, a)) < 1.25; let r = (this.lit(p) ? 13 : 7.5)*(p.crouch ? .62 : 1)*this.lv.sight*mult; if (!front) r *= .28; return d < r && lineOfSight(this.F, J.x, J.z, p.x, p.z, p.crouch ? .75 : 1.3); }
   stepJoao(dt){
     const J = this.joao, C = this.def.joao; if (!C) return; const pass = d => !d.locked; J.lunge = Math.max(0, J.lunge - dt*2);
-    if (!J.active){ J.timer -= dt; if (J.timer <= 0 && this.alive.length && !this.flags.finale){ const s = this.hiddenSpot(11, 26, pass); if (s){ Object.assign(J, { active:true, x:s[0], z:s[1], state:'ronda', path:null, heat:0, seen:0, stun:0, life:this.rng.range(42, 66) }); this.emit('chega', { who:'joao' }); } else J.timer = 2; } return; }
+    if (!J.active){ if (this.bell > 0 && !this.flags.finale && (this.bell -= dt) <= 0){ this.emit('sinal', {}); J.timer = 4; } J.timer -= dt; if (J.timer <= 0 && this.alive.length && !this.flags.finale){ const s = this.hiddenSpot(11, 26, pass); if (s){ Object.assign(J, { active:true, x:s[0], z:s[1], state:'ronda', path:null, heat:0, seen:0, stun:0, life:this.rng.range(42, 66) }); this.emit('chega', { who:'joao' }); } else J.timer = 2; } return; }
     if (J.stun > 0){ J.stun -= dt; J.speed = 0; if (J.stun <= 0) this.leaveJoao(); return; }
     const [p, d] = this.nearest(J), seen = this.alive.filter(q => this.sees(J, q)).sort((a, b) => Math.hypot(a.x - J.x, a.z - J.z) - Math.hypot(b.x - J.x, b.z - J.z))[0]; const sp = C.speed*this.lv.speed;
     // termômetro da tensão: perto demais por tempo demais, ele vai embora
