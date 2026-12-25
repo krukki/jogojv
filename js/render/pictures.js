@@ -85,7 +85,8 @@ const P = {
 };
 function fade(c, x, w, h){ x.globalCompositeOperation = 'destination-in'; const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.2, '#000'); g.addColorStop(.8, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'source-over'; return c; }
 export function wrap(x, t, cx, y, w, lh){ let l = ''; for (const p of t.split(' ')){ if (x.measureText(l + p).width > w && l){ x.fillText(l.trim(), cx, y); y += lh; l = ''; } l += p + ' '; } x.fillText(l.trim(), cx, y); return y; }
-const cache = new Map();
+const cache = new Map(), used = new Set();
 export function pictureCanvas(id){ const i = id.indexOf(':'), k = i < 0 ? id : id.slice(0, i), a = i < 0 ? '0' : id.slice(i + 1); if (!P[k]) throw new Error('imagem desconhecida: ' + id); return P[k](isNaN(+a) ? a : +a); }
-export function picture(id){ if (cache.has(id)) return cache.get(id); const t = new THREE.CanvasTexture(pictureCanvas(id)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; cache.set(id, t); return t; }
-export const dropPictures = () => { for (const t of cache.values()) t.dispose(); cache.clear(); };
+export function picture(id){ used.add(id); if (cache.has(id)) return cache.get(id); const t = new THREE.CanvasTexture(pictureCanvas(id)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; cache.set(id, t); return t; }
+// novo andar: esquece as imagens que só o anterior usava
+export const picturesBegin = () => used.clear(), picturesFree = () => { for (const [id, t] of cache) if (!used.has(id)){ t.dispose(); cache.delete(id); } }, picturesNow = () => cache.values();

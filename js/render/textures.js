@@ -12,8 +12,8 @@ export const SETS = {   // tamanho real da repetição (m) e cor média (linear 
   metal:['green_metal_rust', 1, [.05, .073, .033]], peel:['wood_peeling_paint_weathered', .76, [.065, .055, .043]], rust:['rusty_metal_02', 1, [.42, .28, .11]],
 };
 export class TexLib {
-  constructor(renderer, maxSize){ this.max = maxSize; this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()); this.cache = new Map(); this.pending = []; }
-  load(file, srgb){
+  constructor(renderer, maxSize){ this.max = maxSize; this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()); this.cache = new Map(); this.pending = []; this.used = new Set(); }
+  load(file, srgb){ this.used.add(file);
     if (this.cache.has(file)) return this.cache.get(file);
     const t = new THREE.Texture(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.aniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     this.cache.set(file, t);
@@ -21,6 +21,8 @@ export class TexLib {
     return t;
   }
   set(name, arm = true){ const [f] = SETS[name]; return { diff:this.load(BASE + f + '_diff.webp', true), nor:this.load(BASE + f + '_nor_gl.webp', false), arm:arm ? this.load(BASE + f + '_arm.webp', false) : null, tile:SETS[name][1], mean:SETS[name][2] }; }
+  // tira da placa de vídeo o que o andar novo não usa (a imagem fica guardada e volta sozinha se precisar)
+  free(){ for (const [f, t] of this.cache) if (!this.used.has(f)) t.dispose(); }
   async ready(){ while (this.pending.length){ const p = this.pending; this.pending = []; await Promise.all(p); } }
 }
 export async function loadImage(url, max = 4096, flip = true){

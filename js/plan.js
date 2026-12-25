@@ -56,7 +56,6 @@ export function buildFloor(def){
     const c = axis === 'z' ? { x0:u0, x1:u1, z0:line - T2, z1:line + T2 } : { x0:line - T2, x1:line + T2, z0:u0, z1:u1 };
     F.colliders.push({ ...c, y0:0, y1:h, wall:true });
   };
-  const seenWin = new Set();
   for (const r of rooms) for (const dn of ['N', 'S', 'W', 'E']){
     const [dx, dy] = DIRS[dn], horiz = dy !== 0;
     const nu = horiz ? W : H, nl = horiz ? H : W;
@@ -98,7 +97,6 @@ export function buildFloor(def){
       if (r.wall !== 'tile' && r.wall !== 'brick' && r.wall !== 'concrete' && r.wall !== 'branco' && !r.sky) for (const [p, q] of runs) F.trims.push({ axis:ax, plane, side, u0:p, u1:q, room:r.k });
       // espessura dos vãos (metade de cada lado; janela: inteira)
       for (const h of holes){
-        const key = ax + line + ':' + h.u0;
         const dep = h.win ? WALL : T2, p1 = plane, p0 = plane - side*dep, mid = Math.min(p0, p1);
         const P = (uu, y, ll) => ax === 'z' ? [uu, y, ll] : [ll, y, uu], N = (nu, ny) => ax === 'z' ? [nu, ny, 0] : [0, ny, nu];
         const L = ax === 'z' ? [0, 0, 1] : [1, 0, 0], U = ax === 'z' ? [1, 0, 0] : [0, 0, 1];
@@ -106,7 +104,6 @@ export function buildFloor(def){
         jamb(P(h.u1, h.y0, mid), L, [0, 1, 0], dep, h.y1 - h.y0, N(-1, 0), r);
         jamb(P(h.u0, h.y1, mid), U, L, h.u1 - h.u0, dep, [0, -1, 0], r);
         if (h.win) jamb(P(h.u0, h.y0, mid), U, L, h.u1 - h.u0, dep, [0, 1, 0], r);
-        seenWin.add(key);
       }
       // colisão: uma vez por parede (o lado norte/oeste, ou a sala que dá para fora)
       const other = uu => horiz ? roomAt(uu, l + dl) : roomAt(l + dl, uu);
@@ -115,7 +112,6 @@ export function buildFloor(def){
         const o = other(s); let t = s; while (t < e && other(t + 1) === o) t++;
         if (o < 0 || r.i < o){
           const hh = Math.max(r.h, o < 0 ? 0 : rooms[o].h); let p = s - T2; const q = t + 1 + T2;
-          for (const d of F.doors) if (d.axis === ax && d.line === line && d.u0 >= s && d.u1 <= t + 1) d._s = 1;
           const ds = F.doors.filter(d => d.axis === ax && d.line === line && d.u0 >= s && d.u1 <= t + 1).sort((m, n) => m.u0 - n.u0);
           for (const d of ds){ solidRun(ax, line, p, d.u0 + .05, hh); p = d.u1 - .05; }
           solidRun(ax, line, p, q, hh);
@@ -336,7 +332,7 @@ function walkable(F, a, b){
   for (let k = 1; k <= n; k++){
     const x = a[0] + (b[0] - a[0])*k/n, z = a[1] + (b[1] - a[1])*k/n, c = navCell(F, x, z);
     if (!F.nav.free[c]) return false;
-    if (c !== pc && F.nav.door.has(pc*1e5 + c)) return k === n && false;      // porta: passa ponto a ponto
+    if (c !== pc && F.nav.door.has(pc*1e5 + c)) return false;      // porta: passa ponto a ponto
     pc = c;
   }
   return true;

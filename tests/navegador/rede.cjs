@@ -26,6 +26,7 @@ const { arquivos, mensagens, navegador } = require('./servidor.cjs'); const modo
         await g2.evaluate("(() => { const d = G.sim.F.device; G.me.x = d.x + Math.sin(d.rot); G.me.z = d.z + Math.cos(d.rot); setTimeout(() => G.act('dev'), 450); })()"); await todos(P, 'G.sim.flags.mural && G.R.dayWant < .2', 6000); confere(true, 'moldura completa, escureceu para todos');
       } else {
         await g1.evaluate("(() => { const d = G.sim.F.device; G.me.x = d.x + Math.sin(d.rot)*1.2; G.me.z = d.z + Math.cos(d.rot)*1.2; })()"); await todos([h], "Math.hypot(G.sim.players.get('g1').x - G.me.x, G.sim.players.get('g1').z - G.me.z) > 5", 5000); // longe dos outros
+        await todos([h], "G.sim.players.get('g1').safe <= G.sim.t", 15000); // nos primeiros segundos ninguém pode ser pego
         await h.evaluate("(() => { const J = G.sim.joao, p = G.sim.players.get('g1'); Object.assign(J, { active:true, state:'caça', prey:'g1', x:p.x + .3, z:p.z, timer:20 }); })()"); await todos([g1], "G.ui === 'scare'", 6000); confere((await le([h, g2], 'G.ui')).every(u => u !== 'scare'), 'o susto é só de quem foi pego'); await todos([g1], "G.ui === ''", 9000);
         await h.evaluate("(() => { const S = G.sim; for (const f of ['power', 'projector', 'cabinet']) S.emit('liga', { flag:f }); G.remote('h', { k:'nada' }); })()"); await todos(P, 'G.sim.flags.power', 5000);
       }

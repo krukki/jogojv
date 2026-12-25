@@ -35,7 +35,6 @@ export function furnish(F, put, rng, keep){
     spot(p, .1, .12, lv[1]); return p; };
   const desk = (r, x, z, rot, o = {}) => { const p = free(r, x, z, 'metal_office_desk', rot, o); if (!p) return null;
     spot(p, .55, .05); if (rng() < .5) on(p, 'desk_lamp_arm_01', -.78, -.15, { rot:R(-.6, .6) }); if (rng() < .7) on(p, 'office_notepads', 0, .05, { scale:.55, rot:R(-.3, .3) }); if (rng() < .3) on(p, 'potted_plant_04', .85, -.25); return p; };
-  const chairAt = (r, x, z, rot, model = 'WoodChair') => free(r, x, z, model, rot + R(-.35, .35));
   const papers = (r, n) => { const w = r.box.x1 - r.box.x0, d = r.box.z1 - r.box.z0; for (let k = 0; k < n; k++) floorDecal(r, R(.5, w - .5), R(.5, d - .5), .3, .42, 'paper'); };
   const stains = (r, n) => { const w = r.box.x1 - r.box.x0, d = r.box.z1 - r.box.z0; for (let k = 0; k < n; k++){ const s = R(.8, 2.4); floorDecal(r, R(1, w - 1), R(1, d - 1), s, s, 'puddle'); } };
   const leaks = r => { for (const s of 'NSEW') if (rng() < .7){ const L = wallLen(r, s); decal(r, s, R(1, L - 1), r.h - 1.1, R(1.2, 2.4), 2.2, 'leak'); } };

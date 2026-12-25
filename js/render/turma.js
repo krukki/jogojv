@@ -8,7 +8,7 @@ const V3 = THREE.Vector3, M4 = THREE.Matrix4, E = (x, y, z) => new THREE.Quatern
 export class Turma {
   constructor(world){ this.w = world; this.t = 0; }
   async build(){
-    const w = this.w, F = w.F, q = w.G.qName; detalhe(q === 'alta' ? 1 : q === 'media' ? .75 : .55); const pano = w.propMat('cloth'), box = w.rectOf('J', F.turma[0].x, F.turma[0].z), T = turmaParada(F), I = () => new M4();
+    const w = this.w, F = w.F, q = w.G.qName; detalhe(q === 'alta' ? 1 : q === 'media' ? .7 : .42); const pano = w.propMat('cloth'), box = w.rectOf('J', F.turma[0].x, F.turma[0].z), T = turmaParada(F), I = () => new M4();
     w.fixed(T.geo, pano, 'J', box);
     this.papel = w.track(new THREE.MeshBasicMaterial({ color:0xffffff })); this.recorte = T.voce; w.fixed(T.voce.geo, this.papel, 'J', box, { shadow:false });
     // cabeças: um lote por tipo, da arquibancada e dos que andam

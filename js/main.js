@@ -1,9 +1,9 @@
 /* O JOGO: junta regras (sim.js), desenho (render/), som, telas e rede. */
 import { Renderer, QUALITY } from './render/index.js';
-import { Sim, PARTS, SPEED, LEVELS, FACE, movePlayer } from './sim.js';
+import { Sim, PARTS, SPEED, movePlayer } from './sim.js';
 import { FLOORS } from './floors.js';
 import { lineOfSight, resolveCircle, groundAt } from './plan.js';
-import { INTRO, GOALS, JOAO_SAYS, ENDINGS, ITEM_NAMES, KEY_NAMES, TIPS, LOST, LOST_FOTO, NOTE_TOTAL, TRUE_NEED } from './story.js';
+import { INTRO, GOALS, JOAO_SAYS, ENDINGS, ITEM_NAMES, KEY_NAMES, TIPS, LOST, LOST_FOTO, TIPS_FOTO, lostText, shotSays, NOTE_TOTAL, TRUE_NEED } from './story.js';
 import { clamp, lerp, damp, smooth, angDiff } from './util.js';
 import { Snd } from './audio.js';
 import { store, save } from './save.js';
@@ -35,7 +35,7 @@ function toMenu(){ G.state = 'menu'; G.sim = null; hideGame(); snd.stopLoops(); 
 function hideGame(){ $('hud').hidden = $('touch').hidden = $('slats').hidden = $('scare').hidden = true; I.unlock(); U.cardOff(); U.toastOff(); }
 
 /* ---------- começar ---------- */
-let mView = null;
+
 async function menuScene(){ // o saguão vazio atrás do menu
   if (teste === 'rede' || teste === 'leve') return; G.R.dim = 1;
   U.cardOff(); const R = G.R, S = new Sim({ floor:0, seed:7, level:'normal' }); G.menu = null; await R.loadFloor(S.F, () => {}); R.groups = [1, 1, 0, 1, 0]; for (const d of S.F.doors) if (d.kind === 'front') d.open = false; const u = R.post.u; u.fade.value = 0; u.white.value = 0; u.develop.value = 1; u.mono.value = .75; u.fear.value = 0; u.red.value = 0; u.blur.value = 0; u.tired.value = 0; G.menu = { S, t:0 }; if (snd.ctx) snd.musicBox(true); }
@@ -101,7 +101,7 @@ function onEvent(v){
     case 'mira': snd.play('passaro', { x:v.x, y:1.5, z:v.z, vol:1.4, ref:3, max:60, vary:0 }); if (Math.random() < .6 || !G.first.mira) snd.play('passarinho', { x:v.x, y:1.4, z:v.z, vol:1.5, ref:2.4, at:.15, vary:.02 }); if (mine){ G.mira = 1; U.sub(`[o passarinho canta ${dirWord(v.x, v.z)}]`, 2300); if (!G.first.mira){ U.toast('Corra! Só quem fica parado sai na foto.', 3200); } } G.first.mira = 1; break;
     case 'desiste': G.mira = 0; break;
     case 'clarao': flash(v); break;
-    case 'exposto': if (mine){ G.run.stats.shots++; U.sub(v.by ? 'Ele encostou em você.' : S.parados ? ['“Fica.”', '“Fica com a gente.”', '“Falta só você.”'][Math.min(2, v.n - 1)] : ['“Ótima. Mais uma.”', '“Queixo para cima.”', '“Ficou perfeita.”'][Math.min(2, v.n - 1)], 3000); } break;
+    case 'exposto': if (mine){ G.run.stats.shots++; U.sub(v.by ? 'Ele encostou em você.' : shotSays(v.n, S.lv.shots, !!S.parados), 3000); } break;
     case 'preso': snd.play('obturador', { vol:.8 }); if (mine){ G.dead = true; G.fx.freeze = 1; U.toast(net.on ? 'Você ficou na foto. Um amigo pode te tirar daí.' : S.parados ? LOST_FOTO[0] : LOST[(Math.random()*2) | 0], 6000); } else U.toast(`${nameOf(v.p)} ficou na foto. Dá para soltar.`, 5000); break;
     case 'solto': if (mine){ G.dead = false; G.fx.develop = 0; U.toast(`${nameOf(v.by)} soltou você.`); } else if (v.by !== G.my) U.toast(`${nameOf(v.p)} voltou.`); snd.play('papel', { vol:.7 }); break;
     case 'pegou': if (mine) scare(v.n); else { snd.play('grito', { x:v.x, z:v.z, vol:.5 }); U.toast(`João Vitão pegou ${nameOf(v.p)}.`); } break;
@@ -143,7 +143,7 @@ function finish(v){
   if (G.over) return; G.over = v; const S = G.sim, r = G.run; r.stats.t += G.t; G.state = 'over'; G.ui = 'over'; I.reset(); I.unlock(); $('slats').hidden = true; snd.stopLoops(); r.kept = [...S.kept]; r.bulbs = G.me.bulbs; const out = async (ms, k = 'fade') => { const u = G.R.post.u; for (let i = 0; i <= 20; i++){ u[k].value = i/20; await wait(ms/20); } };
   if (r.mode){ net.over?.(v); out(900).then(() => roundEnd(v)); return; }
   if (v.r === 'subiu') out(700).then(() => { if (net.on){ if (net.host) net.start(r.floor + 1); else U.card('<p>Esperando os outros…</p>'); return; } r.floor++; r.tries = 0; startFloor({}); });
-  else if (v.r === 'revelado') out(1700).then(() => { r.tries = (r.tries || 0) + 1; hideGame(); if (net.on && !net.host){ U.result({ title:'Todos na foto', text:['O retratista completou a turma. Esperando o dono da sala tentar de novo.'], btns:[['sair', 'Sair']] }, leaveNet); return; } U.result({ title:net.on ? 'Todos na foto' : 'Ficou ótima', text:[net.on ? 'O retratista completou a turma.' : S.parados ? LOST_FOTO.join(' ') : 'Três exposições, bem parado. Agora você tem uma moldura, um prego e uma parede no corredor.', TIPS[Math.floor(Math.random()*TIPS.length)]], btns:[['de', 'Tentar este andar de novo'], ['sair', net.on ? 'Sair da sala' : 'Ir para o menu']] }, k => k === 'de' ? (net.on ? net.start(r.floor) : (snd.init(), startFloor({}))) : net.on ? leaveNet() : (saveRun(), toMenu())); });
+  else if (v.r === 'revelado') out(1700).then(() => { r.tries = (r.tries || 0) + 1; hideGame(); if (net.on && !net.host){ U.result({ title:'Todos na foto', text:['O retratista completou a turma. Esperando o dono da sala tentar de novo.'], btns:[['sair', 'Sair']] }, leaveNet); return; } U.result({ title:net.on ? 'Todos na foto' : 'Ficou ótima', text:[net.on ? 'O retratista completou a turma.' : S.parados ? LOST_FOTO.join(' ') : lostText(S.lv.shots), (S.parados ? TIPS_FOTO : TIPS)[Math.floor(Math.random()*(S.parados ? TIPS_FOTO : TIPS).length)]], btns:[['de', 'Tentar este andar de novo'], ['sair', net.on ? 'Sair da sala' : 'Ir para o menu']] }, k => k === 'de' ? (net.on ? net.start(r.floor) : (snd.init(), startFloor({}))) : net.on ? leaveNet() : (saveRun(), toMenu())); });
   else if (v.r === 'final') ending(v.final);
 }
 async function ending(k){

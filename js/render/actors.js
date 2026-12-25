@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { Kit } from './props.js';
 import { propMaterial, picMaterial, patch } from './materials.js';
-import { person } from './pictures.js';
 import { makeRng, damp, angDiff, clamp } from '../util.js';
 const V3 = THREE.Vector3;
 

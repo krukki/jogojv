@@ -3,8 +3,8 @@
    Tudo que muda o mundo passa por emit() → apply(), então host e convidados nunca divergem. */
 import { FLOORS } from './floors.js';
 import { NOTES, TRUE_NEED } from './story.js';
-import { buildFloor, flood, navNearest, navPos, navCell, findPath, lineOfSight, resolveCircle, groundAt } from './plan.js';
-import { makeRng, hashStr, clamp, angDiff } from './util.js';
+import { buildFloor, flood, navNearest, navPos, findPath, lineOfSight, resolveCircle, groundAt } from './plan.js';
+import { makeRng, clamp, angDiff } from './util.js';
 
 export const LEVELS = {
   leve:{ name:'Leve', speed:.86, sight:.8, shots:4, away:1.35, drain:.6, charge:2.7 },

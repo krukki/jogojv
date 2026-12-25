@@ -10,7 +10,6 @@ export const INTRO = [
   { text:'No verso, a lápis: “falta você”.', art:'verso' },
   { text:'São 23h47. O portão está aberto.', art:'portao' },
 ];
-export const CONTROLS_HINT = { walk:'Ande', look:'Olhe', use:'Interaja', run:'Corra', light:'Lanterna', crouch:'Agache', bulb:'Flash' };
 
 // páginas: r = salas onde podem cair (uma é sorteada), w = quem escreveu
 export const NOTES = {
@@ -62,7 +61,6 @@ export const JOAO_SAYS = {
   foto:['não tira o olho deles', 'anda de costas', 'eles eram gente boa'],
   subsolo:['falta pouco', 'não senta no banquinho', 'abre a janela', 'tamo junto até o fim'],
 };
-export const LAMBE_SAYS = ['Olha o passarinho.', 'Não se mexa.', 'Mais uma. Queixo para cima.', 'Ficou ótima.'];
 
 // objetivos: o texto do HUD em cada passo
 export const GOALS = {
@@ -82,5 +80,9 @@ export const ENDINGS = {
   velar:{ name:'Velar a chapa', text:['A última tábua cai. Entra uma manhã inteira pela claraboia.', 'Nas paredes, os rostos voltam primeiro. Depois os nomes. Alguém ri: era a piada, vinte e sete anos atrasada.', 'Celeste amarela devagar, com o pai do lado, e dessa vez ele deixa.', 'Na calçada, um garoto de moletom estica os braços como quem acordou de mau jeito. “Mano”, ele diz, “que fome.”'], hint:'' },
 };
 export const LOST_FOTO = ['Agora são vinte e dois no lugar.', 'Fila do meio. Queixo para cima.'];
-export const LOST = ['A terceira chapa ficou perfeita.', 'Você está bem nítido.'];
+// o número de exposições muda com a dificuldade: 4 no leve, 3 no normal, 2 no difícil
+export const LOST = ['A última chapa ficou perfeita.', 'Você está bem nítido.'];
+export const lostText = shots => `${['', 'Uma exposição', 'Duas exposições', 'Três exposições', 'Quatro exposições'][shots]}, bem parado. Agora você tem uma moldura, um prego e uma parede no corredor.`;
+export const shotSays = (n, of, foto) => n >= of ? (foto ? '“Falta só você.”' : '“Ficou perfeita.”') : (foto ? ['“Fica.”', '“Fica com a gente.”'] : ['“Ótima. Mais uma.”', '“Queixo para cima.”'])[(n - 1) % 2];
+export const TIPS_FOTO = ['Quem está na foto só anda quando ninguém olha.', 'Ande de costas quando houver um deles no corredor.', 'No escuro, só a lanterna acesa segura a turma.', 'Uma lâmpada de flash para todos eles por alguns segundos.'];
 export const TIPS = ['O passarinho canta uns dois segundos antes do clarão. Corra até ele acabar.', 'Quem corre sai borrado. Borrado não serve.', 'A lanterna acesa entrega você de longe.', 'Agachado, você quase não faz barulho.', 'Ele não abre portas: passa por baixo delas.', 'Vermelho é escuridão para a máquina.', 'Uma lâmpada de flash cega qualquer um dos dois.', 'Os armários escondem, se ninguém viu você entrar.', 'Ligue um rádio e vá para o outro lado. A valsa chama os dois.', 'Quem está na foto só anda quando ninguém olha.', 'O mapa se desenha sozinho. Risco vermelho é porta trancada.'];

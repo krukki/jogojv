@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../../vendor/three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from '../../vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../../vendor/three/addons/libs/meshopt_decoder.module.js';
-import { T2, WALL, DOOR_H } from '../plan.js';
 import { layoutCharts, chartUV, probeDims } from '../lightmap.js';
 import { buildProp, propKey, isProp } from './props.js';
 import { wallMaterial, brancoMaterial, floorMaterial, ceilMaterial, plainStruct, propMaterial, picMaterial, puddleMaterial, glbMaterial, lampMaterial, glassMaterial, SN, LN, VIS_W } from './materials.js';
@@ -15,13 +14,16 @@ import { Turma } from './turma.js';
 const V3 = THREE.Vector3, M4 = THREE.Matrix4, UP = new V3(0, 1, 0);
 export const SOL = [.42, .78, .46]; // de onde vem o sol da fotografia (igual em tools/bake/bake.cpp)
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-const glbCache = new Map();
+const glbCache = new Map(), glbUsed = new Set(), MAPS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'];
+export const modelsBegin = () => glbUsed.clear();
+export async function modelsFree(){ for (const [k, p] of glbCache) if (!glbUsed.has(k)) for (const { mat } of await p) for (const m of MAPS) mat[m]?.dispose(); }
+export async function modelTextures(){ const l = new Set(); for (const k of glbUsed) for (const { mat } of await glbCache.get(k)) for (const m of MAPS) if (mat[m]) l.add(mat[m]); return l; }
 export async function loadModel(name, texMax){
-  const key = name + texMax; if (glbCache.has(key)) return glbCache.get(key);
+  const key = name + texMax; glbUsed.add(key); if (glbCache.has(key)) return glbCache.get(key);
   const p = loader.loadAsync('assets/models/' + name + '.glb').then(g => {
     const out = []; g.scene.updateMatrixWorld(true);
-    g.scene.traverse(o => { if (!o.isMesh) return; const geo = o.geometry; geo.applyMatrix4 && geo.attributes.position.isInterleavedBufferAttribute; 
-      for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']){ const t = o.material[k]; if (t && t.image && t.image.width > texMax && !t.userData.small){ const c = document.createElement('canvas'), f = texMax/t.image.width; c.width = texMax; c.height = Math.max(1, t.image.height*f); c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height); t.image = c; t.userData.small = true; t.needsUpdate = true; } }
+    g.scene.traverse(o => { if (!o.isMesh) return; const geo = o.geometry; 
+      for (const k of MAPS){ const t = o.material[k]; if (t && t.image && t.image.width > texMax && !t.userData.small){ const c = document.createElement('canvas'), f = texMax/t.image.width; c.width = texMax; c.height = Math.max(1, t.image.height*f); c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height); t.image = c; t.userData.small = true; t.needsUpdate = true; } }
       out.push({ geo, mat:o.material, m:o.matrixWorld.clone() }); });
     return out; });
   glbCache.set(key, p); return p;

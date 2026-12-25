@@ -1,6 +1,6 @@
 /* SOM. Quase tudo é feito em código (sem arquivos): passos, portas, chuva, o passarinho de lata, trovões.
    Posicionado em 3D com HRTF: de fone, dá para saber de que lado ele vem. */
-import { makeRng, clamp } from './util.js';
+import { makeRng } from './util.js';
 const SR = 44100, TAU = Math.PI*2;
 const rnd = makeRng(1998), nz = () => rnd()*2 - 1;
 const buf = s => new Float32Array(Math.floor(SR*s));
@@ -72,7 +72,7 @@ export class Snd {
     this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : this.vol; const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = .003; comp.release.value = .22; this.muf = c.createBiquadFilter(); this.muf.type = 'lowpass'; this.muf.frequency.value = 20000; this.muf.connect(comp); comp.connect(this.master); this.master.connect(c.destination);
     this.dry = c.createGain(); this.dry.connect(this.muf); this.rev = c.createConvolver(); this.rev.buffer = this.impulse(1.9, 3.1); this.wet = c.createGain(); this.wet.gain.value = .5; this.rev.connect(this.wet); this.wet.connect(this.muf);
     // gera aos poucos, para não travar a tela
-    this.ready = (async () => { let t = performance.now(); for (const [k, [n, f]] of Object.entries(MAKE)){ this.B[k] = []; for (let i = 0; i < n; i++){ const a = f(), b = c.createBuffer(1, a.length, SR); b.copyToChannel(a, 0); this.B[k].push(b); if (performance.now() - t > 14){ await new Promise(r => setTimeout(r)); t = performance.now(); } } for (const w of this.waiting?.filter(w => w[0] === k) || []) this.loop(w[1], w[0], ...w[2]); } })();
+    this.ready = (async () => { let t = performance.now(); for (const [k, [n, f]] of Object.entries(MAKE)){ this.B[k] = []; for (let i = 0; i < n; i++){ const a = f(), b = c.createBuffer(1, a.length, SR); b.copyToChannel(a, 0); this.B[k].push(b); if (performance.now() - t > 14){ await new Promise(r => setTimeout(r)); t = performance.now(); } } } })();
     for (const k of ['grito', 'passarinho']) fetch(`assets/som/${k}.mp3`).then(r => r.arrayBuffer()).then(b => new Promise((s, j) => c.decodeAudioData(b, s, j))).then(b => this.B[k] = [b]).catch(() => {});
   }
   impulse(s, d){ const c = this.ctx, b = c.createBuffer(2, SR*s, SR); for (let ch = 0; ch < 2; ch++){ const a = b.getChannelData(ch); for (let i = 0; i < a.length; i++){ const t = i/a.length; a[i] = nz()*Math.pow(1 - t, d)*(i < 900 ? i/900 : 1); } lp(a, 3600); for (let k = 0; k < 9; k++){ const at = Math.floor((.008 + rnd()*.07)*SR); a[at] += (rnd() - .5)*2.4; } } return b; }
