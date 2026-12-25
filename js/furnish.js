@@ -40,6 +40,9 @@ export function furnish(F, put, rng, keep){
   const leaks = r => { for (const s of 'NSEW') if (rng() < .7){ const L = wallLen(r, s); decal(r, s, R(1, L - 1), r.h - 1.1, R(1.2, 2.4), 2.2, 'leak'); } };
   const photos = (r, side, from, to, y = 1.75, step = 1.25) => { for (let u = from; u <= to; u += step) if (rng() < .82) hang(r, side, u, 'photo', y + R(-.02, .02), { tiltZ:rng() < .2 ? R(-.16, .16) : R(-.015, .015), data:{ n:rng.int(0, 7) } }); };
 
+  // lugar livre na parede para um mural de largura w, o mais perto possível de `at` (sem tapar porta nem janela, nem armário)
+  const livre = (r, side, at, w, cheio = []) => { const L = wallLen(r, side), s = MI ? lado(side) : side, hz = s === 'N' || s === 'S', q = r.box, line = s === 'N' ? q.z0 : s === 'S' ? q.z1 : s === 'W' ? q.x0 : q.x1, o0 = hz ? q.x0 : q.z0, vao = [...F.doors, ...F.windows].filter(o => o.axis === (hz ? 'z' : 'x') && o.line === line).map(o => MI && hz ? [L - (o.u1 - o0), L - (o.u0 - o0)] : [o.u0 - o0, o.u1 - o0]).concat(cheio), ok = u => u - w/2 > .1 && u + w/2 < L - .1 && !vao.some(([a, b]) => u + w/2 > a - .12 && u - w/2 < b + .12); for (let d = 0; d < L; d += .1) for (const u of [at - d, at + d]) if (ok(u)) return u; return null; };
+
   const T = {
     classroom(r){
       const f = r.front, horiz = f === 'W' || f === 'E', q = r.box, D = horiz ? q.x1 - q.x0 : q.z1 - q.z0, L = wallLen(r, f), s = f === 'W' || f === 'N' ? 1 : -1;
@@ -59,7 +62,7 @@ export function furnish(F, put, rng, keep){
         else if (u < .84) free(r, hx, hz, 'SchoolChair_01', R(0, 6.28), { tiltZ:PI/2, y:.28, solid:false });
       }
       wall(r, back, 1.1, 'painted_wooden_cabinet', { spot:{} }); lockers(r, back, L - 1.7, 2);
-      hang(r, back, L/2, 'cork', 0, { data:{ n:rng.int(0, 2) } });
+      const data = { n:rng.int(0, 2) }, mural = livre(r, back, L/2, 1.6, [[.4, 1.8], [L - 2.2, L - .3]]); if (mural != null) hang(r, back, mural, 'cork', 0, { data });
       papers(r, 6); leaks(r);
     },
     corridor(r){
@@ -162,13 +165,13 @@ export function furnish(F, put, rng, keep){
       decal(r, 'E', 5.2, 1.6, 2.2, .9, 'scrawl', 'quem para, fica.');
     },
     video(r){
-      hang(r, 'W', 3.5, 'screenwall', 0, { scale:.72, y:.2 }); for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if (rng() < .85) free(r, 3.3 + a*1.15, 1.5 + b*1.15, 'SchoolChair_01', -PI/2 + R(-.25, .25));
+      hang(r, 'W', 5.5, 'screenwall', 0, { scale:.56, y:.5 }); for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if (rng() < .85) free(r, 3.3 + a*1.15, 2 + b*1.15, 'SchoolChair_01', -PI/2 + R(-.25, .25));
       const t = wall(r, 'E', 5.2, 'painted_wooden_cabinet', { spot:{} }); on(t, 'Television_01', -.2, 0); lockers(r, 'S', 6.7, 1); wall(r, 'N', 1, 'painted_wooden_cabinet', { spot:{} }); papers(r, 4); leaks(r);
     },
     lab(r){
       for (let a = 0; a < 3; a++) for (let b = 0; b < 2; b++){ const p = free(r, 3.6 + a*3.1, 2.5 + b*2.4, 'labbench', 0); if (!p) continue; spot(p, .8, 0); const u = rng(); on(p, u < .4 ? 'chemistry_set' : u < .7 ? 'vintage_microscope' : 'bunsen_burner', -.2, 0, { rot:R(-.2, .2) }); if (u >= .4) on(p, 'vintage_microscope', -.8, .1, { rot:R(-1, 1) });
         for (const dx of [-.6, .5]) free(r, 3.6 + a*3.1 + dx, 2.5 + b*2.4 + .72, 'metal_stool_01', 0); }
-      hang(r, 'E', 1.7, 'board', 0, { scale:.8, y:.2, data:{ board:-2 } }); wall(r, 'E', 5.6, 'painted_wooden_cabinet', { spot:{} }); hang(r, 'N', 6, 'wall_clock', 2.4); lockers(r, 'S', 12.2, 1); decal(r, 'N', 5.9, 1.7, .75, 1.05, 'poster', 6); stains(r, 3); leaks(r);
+      hang(r, 'E', 1.46, 'board', 0, { scale:.68, y:.35, data:{ board:-2 } }); wall(r, 'E', 5.6, 'painted_wooden_cabinet', { spot:{} }); hang(r, 'N', 6, 'wall_clock', 2.4); lockers(r, 'S', 12.2, 1); decal(r, 'N', 5.9, 1.7, .75, 1.05, 'poster', 6); stains(r, 3); leaks(r);
     },
     prep(r){ shelf(r, 'N', 1); shelf(r, 'E', 2); shelf(r, 'E', 3.2); wall(r, 'E', 5.4, 'sinks'); const t = wall(r, 'W', 1.6, 'counter', { size:[1.8, .9, .6] }); on(t, 'chemistry_set', 0, 0); spot(t, .7, .1); lockers(r, 'S', .8, 1); stains(r, 2); },
     gallery(r){
@@ -176,7 +179,7 @@ export function furnish(F, put, rng, keep){
       for (const [s, u] of [['S', 5], ['N', 12], ['S', 12.4], ['N', 19.5]]) wall(r, s, u, 'painted_wooden_bench', { spot:{ y:.655 } });
       wall(r, 'N', 3.2, 'vintage_grandfather_clock_01'); for (const [s, u] of [['N', 4.9], ['S', 11], ['S', 19]]){ const p = wall(r, s, u, 'wardrobe'); if (p) F.lockers.push({ ...pick(p), room:r.k }); }
       free(r, 9.5, 3.2, 'pedestal', PI) && on(F.props.at(-1), 'marble_bust_01', 0, 0, { rot:.2 }); papers(r, 8); leaks(r);
-      decal(r, 'S', 15.6, 1.5, 2, .8, 'scrawl', 'cadê eu na foto?');
+      decal(r, 'S', 13.4, 1.5, 2, .8, 'scrawl', 'cadê eu na foto?');
     },
     library(r){
       for (let a = 0; a < 4; a++) for (let b = 0; b < 2; b++) for (const back of [0, 1]){ const x = 3 + a*2.75, z = 2.6 + b*3.1; const p = free(r, x + (back ? .3 : -.3), z, 'wooden_bookshelf_worn', back ? PI/2 : -PI/2); books(p); const p2 = free(r, x + (back ? .3 : -.3), z + 1.4, 'wooden_bookshelf_worn', back ? PI/2 : -PI/2); books(p2); }
@@ -216,7 +219,7 @@ export function furnish(F, put, rng, keep){
       L(12.4, 2.37, 0); L(25.4, 2.37, 0); L(6.37, 12, PI/2); L(29.62, 9.6, -PI/2); L(29.62, 18.2, -PI/2); L(14.6, 23.63, PI); L(25.8, 23.63, PI);
       for (const [x, zz, m, q] of [[19.5, 2.5, 'wooden_crate_01', 0], [6.6, 19, 'utility_box_01', PI/2], [27.4, 13, 'trashbag', 1], [27.5, 20, 'barrel_stove', 0], [8.6, 23.4, 'plastic_jerrycan', 2], [22, 23.5, 'wooden_crate_01', PI], [16.35, 19.6, 'cardboard_box_01', .2], [9.5, 2.6, 'cardboard_box_01', .4]]) put(m, x, zz, q, { room:r.k, spot:m === 'barrel_stove' ? null : m === 'cardboard_box_01' ? { y:.28 } : {} });
       for (let k = 0; k < 16; k++){ const s = R(1, 2.6), i = rng.int(0, 3); floorDecal(r, [R(1, 22), 1.5, 22.5, R(1, 22)][i], [1.5, R(3, 19), R(3, 19), 20.5][i], s, s, 'puddle'); }
-      decal(r, 'N', 8.4, 1.5, 2, .8, 'scrawl', 'vermelho = seguro'); decal(r, 'S', 12.4, 1.5, 2.2, .8, 'scrawl', 'corre no clarão');
+      decal(r, 'N', 8.4, 1.5, 2, .8, 'scrawl', 'vermelho = seguro'); decal(r, 'S', 10, 1.5, 2.2, .8, 'scrawl', 'corre no clarão');
     },
     boiler(r){ free(r, 2, 2.2, 'tank', .4); free(r, 4.6, 1.8, 'tank', 0); F.pipes.push({ a:[11, 2.7, 7.2], b:[11, 3.4, 7.2], r:.12 }, { a:[13.6, 2.7, 6.8], b:[13.6, 3.4, 6.8], r:.12 }, { a:[9.2, 3.3, 7.2], b:[15.8, 3.3, 7.2], r:.12 }, { a:[9.3, 1, 5.4], b:[9.3, 1, 13.6], r:.07 }); wall(r, 'S', 1.4, 'utility_box_01'); shelf(r, 'S', 3); wall(r, 'E', 7.6, 'barrel_stove'); free(r, 1.3, 6.6, 'wooden_crate_01', 1.3, { spot:{} }); lockers(r, 'S', 5, 1); stains(r, 4); leaks(r); },
     deskpile(r){
@@ -247,7 +250,7 @@ export function furnish(F, put, rng, keep){
     if (!up){ const sw = dir2(far), a = sw ? 1.2 : 1.65, b = sw ? 1.65 : 1.2; F.holes.push({ x0:p.x - a, x1:p.x + a, z0:p.z - b, z1:p.z + b }); }
     F.stair = F.stair || {}; const dep = 1.7*2 + .5, dir = { N:[0, 1], S:[0, -1], W:[1, 0], E:[-1, 0] }[far];
     F.stair[r.k] = { x:p.x + dir[0]*(1.7 + .55), z:p.z + dir[1]*(1.7 + .55), dir };
-    hang(r, far, at + (L > 5 ? 2.2 : 1.9), 'sign', 2, { data:{ text:up ? 'ANDAR SUPERIOR' : 'ANDAR INFERIOR' } }); leaks(r); papers(r, 3);
+    hang(r, far, at + (L > 5 ? 2.2 : 1.9), 'sign', 2.68, { data:{ text:up ? 'ANDAR SUPERIOR' : 'ANDAR INFERIOR' } }); leaks(r); papers(r, 3);
     if (L > 6) wall(r, far, .8, 'locker') && F.lockers.push({ ...pick(F.props.at(-1)), room:r.k });
   }
 
@@ -281,7 +284,7 @@ export function furnish(F, put, rng, keep){
       put('fountain', 12.2, 7.3, 0, { room:r.k }); put('painted_wooden_bench', 22.6, 20.66, PI, { room:r.k, spot:{ y:.655 } }); put('painted_wooden_bench', 8.36, 16, PI/2, { room:r.k, spot:{ y:.655 } });
       H(17.8, 7, 'N', 'cork', 0, { data:{ n:1 } }); H(24.6, 7, 'N', 'photo', 1.75, ph()); H(8, 15, 'W', 'photo', 1.75, ph()); H(28, 12.2, 'E', 'photo', 1.75, ph()); H(28, 13.6, 'E', 'photo', 1.75, ph()); H(13.4, 21, 'S', 'wall_clock', 2.5);
       put('wheelchair_01', 9.1, 19, 2.3, { room:r.k }); put('metal_stool_01', 26.6, 18.6, 0, { room:r.k, tiltZ:PI/2, y:.18, solid:false }); put('SchoolChair_01', 21, 18.7, 1, { room:r.k }); put('trashbag', 27.4, 7.6, 0, { room:r.k });
-      D(10.4, 21, 'S', 2, .8, 1.5, 'scrawl', 'passarinho cantou? corre.');
+      D(11.2, 21, 'S', 2, .8, 1.5, 'scrawl', 'passarinho cantou? corre.');
       for (const [x, z] of [[14, 8], [9.5, 12], [26, 16], [20, 19.5], [11, 19.6], [24, 8.2]]) F.decals.push({ x, z, y:.005, rot:R(0, 6), w:.3, h:.42, kind:'paper', room:r.k, floor:true });
       for (const [x, z, s] of [[11.4, 9.3, 1.8], [24.4, 18.6, 2], [10.4, 14, 1.6], [25.6, 12, 1.5]]) F.decals.push({ x, z, y:.006, rot:R(0, 6), w:s, h:s, kind:'puddle', room:r.k, floor:true });
     } else if (F.id === 'andar1'){

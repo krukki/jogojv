@@ -69,8 +69,9 @@ export function buildFloor(def){
       const holes = [];
       for (const d of F.doors) if (d.axis === (horiz ? 'z' : 'x') && d.line === line && d.u0 >= u && d.u1 <= e + 1 && (d.a === r.k || d.b === r.k))
         holes.push({ u0:d.u0 + .05, u1:d.u1 - .05, y0:0, y1:d.h, door:d });
-      // janelas: só em trechos que dão para fora
-      if (r.win) for (let s = u; s <= e; ){
+      // janelas: só em trechos que dão para fora, e nunca atrás da lousa
+      const lado = horiz ? (dl > 0 ? 'S' : 'N') : dl > 0 ? 'E' : 'W', lousa = def.mirror ? { W:'E', E:'W' }[r.front] || r.front : r.front;
+      if (r.win && lado !== lousa) for (let s = u; s <= e; ){
         const out = uu => (horiz ? roomAt(uu, l + dl) : roomAt(l + dl, uu)) < 0;
         if (s > e || !out(s)){ s++; continue; }
         let t = s; while (t < e && out(t + 1)) t++;
