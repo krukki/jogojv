@@ -141,7 +141,9 @@ input[type=text]:focus{outline:0;border-color:var(--l)}
 #touch #bAct{right:112px;bottom:26px;width:78px;height:78px;font-size:15px}#bRun{right:28px;bottom:96px}#bCr{right:28px;bottom:22px}#bL{right:104px;bottom:118px}#bB{right:28px;bottom:170px}#bR{right:180px;bottom:104px}
 #touch #bP{right:auto;left:50%;top:10px;width:44px;height:44px;margin-left:4px}#touch #bM{right:auto;left:50%;top:10px;width:44px;height:44px;margin-left:-48px;font-size:11px}
 body.touch #phone{left:170px;bottom:18px;transform:scale(.8);transform-origin:0 100%}body.touch #bag{right:210px;bottom:14px;transform:scale(.8);transform-origin:100% 100%}
-body.touch #goal{font-size:13px;left:18px;top:14px;max-width:16em}body.touch #shots{right:18px;top:14px}body.touch #prompt{top:60%}body.touch #subs{bottom:28%;font-size:15px}body.touch .kb{display:none}
+body.touch #goal{font-size:13px;left:18px;top:14px;max-width:16em}body.touch #shots{right:18px;top:14px}body.touch #prompt{top:60%}body.touch #subs{bottom:28%;font-size:15px}body.touch .kb,body:not(.touch) .dedo{display:none}.dedo p{margin-bottom:.7em}body.touch #hint{top:22%;padding:.3em .8em;background:#0009;border-radius:3px}
 body.touch .film{overflow-x:auto;width:auto;max-width:none;margin-right:calc(var(--vw)*-6);touch-action:pan-x}body.touch .fr{flex:none}
+/* com a tela girada, arrastar para rolar é outro eixo: deixa os dois */
+body.rot .scr,body.rot .film,body.rot .paper{touch-action:pan-x pan-y}
 @media (max-height:460px){.scr{padding:18px 5%}.title{gap:10px}.paper p{font-size:19px;line-height:1.35}.paper{padding:22px 26px;width:min(92%,560px)}.fr{width:132px}.pad output b{height:42px;font-size:26px}.pad .n button{height:38px}.pad output{margin-bottom:10px}.pad>div{padding:12px}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}

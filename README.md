@@ -61,9 +61,11 @@ tools/bake/tudo.sh 128 .
 ```
 node --test tests/andares.test.mjs      # todo andar tem saída, em 200 sorteios de itens
 node --test tests/inimigos.test.mjs     # um robô joga contra os dois perseguidores
+node --test tests/textos.test.mjs       # o que o jogo diz bate com o que ele faz
 
 npm i --no-save playwright aedes ws
 node tests/navegador/historia.cjs 0 fuga     # joga de verdade, no navegador (andar 0 a 4; no 4, o final: fuga, pose, queimar ou velar)
+node tests/navegador/celular.cjs             # telas e dedos, com o celular deitado e em pé
 node tests/navegador/rede.cjs historia       # três pessoas numa sala: historia, versus ou infeccao, e o andar
 
 npm i --no-save @gltf-transform/core @gltf-transform/extensions meshoptimizer
