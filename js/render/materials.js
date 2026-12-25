@@ -58,8 +58,14 @@ jvW = modelMatrix*jvW; vWP = jvW.xyz; jvN = normalize(mat3(modelMatrix)*jvN);
   vLamp = aLamp;
 #endif
 `;
+// cor inválida (NaN, infinito) ou negativa, que aparece em borda de triângulo: um ponto assim o brilho espalha como mancha preta na tela.
+// Olha os bits porque algumas placas descartam isnan() e comparações com NaN
+export const LIMPO = `
+float jvUm(float x){ return (floatBitsToUint(x) & 0x7f800000u) == 0x7f800000u ? 0. : clamp(x, 0., 1000.); }
+vec3 jvLimpo(vec3 c){ return vec3(jvUm(c.r), jvUm(c.g), jvUm(c.b)); }
+`;
 const FRAG_PARS = `
-varying vec3 vWP;
+${LIMPO}varying vec3 vWP;
 uniform vec3 uG[5]; uniform vec4 uLP[${LN}]; uniform vec4 uLC[${LN}]; uniform vec4 uLD[${LN}]; uniform highp sampler2D tVis;
 uniform vec4 uSP[${SN}]; uniform vec4 uSC[${SN}]; uniform vec4 uSB[${SN}]; uniform sampler2D tNoise; uniform float uTime; uniform float uWet; uniform float uVelho; uniform vec3 uBr; uniform vec4 uSolR; uniform vec4 uSolD; uniform vec3 uSolC;
 vec3 gN = vec3(0., 0., 1.); float gRough = .8; float gMetal = 0.; float gOcc = 1.;
@@ -126,6 +132,8 @@ const LIGHTS = `
     float dd = nh*nh*(aa*aa - 1.) + 1., D = aa*aa/(PI*dd*dd)*(aa/a2), k = aa*.5 + .02, Gv = .25/((nl*(1. - k) + k)*(nv*(1. - k) + k)); vec3 Fr = material.specularColor + (1. - material.specularColor)*pow(1. - saturate(dot(V, H)), 5.);
     reflectedLight.directSpecular += uSC[i].rgb*min(D*Gv, 40.)*Fr*nl/(dist*dist + .3)*gOcc;
   }
+  // lanterna colada na parede não estoura em branco
+  reflectedLight.directDiffuse /= 1. + max(0., jvLum(reflectedLight.directDiffuse) - .45)*.9;
 }
 `;
 export function patch(mat, LU, o = {}){
@@ -140,7 +148,7 @@ export function patch(mat, LU, o = {}){
     if (o.metal) f = f.replace('#include <metalnessmap_fragment>', o.metal);
     if (o.normal) f = f.replace('#include <normal_fragment_maps>', o.normal);
     if (o.emit) f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + o.emit);
-    s.fragmentShader = f.replace('#include <lights_fragment_begin>', LIGHTS);
+    s.fragmentShader = f.replace('#include <lights_fragment_begin>', LIGHTS).replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor = vec4(jvLimpo(gl_FragColor.rgb), jvLimpo(gl_FragColor.aaa).r);');
   };
   mat.customProgramCacheKey = () => 'jv' + (o.key || '') + JSON.stringify(mat.defines);
   return mat;
@@ -230,7 +238,7 @@ export function propMaterial(LU, lib, name, defs = {}){
   return patch(mat, LU, { key:'prop' + name, defines:defs, uniforms:uni, vpars:'varying vec2 vUvp;', vbegin:'vUvp = uv;', fpars:'varying vec2 vUvp;' + (S ? 'uniform sampler2D tC, tCn, tCa;' : ''),
     map:body, rough:'float roughnessFactor = clamp(gRough, .05, 1.);', metal:'float metalnessFactor = gMetal;',
     normal:S ? `{ vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vUvp), s1 = dFdy(vUvp); vec3 q1p = cross(q1, normal), q0p = cross(normal, q0), T = q1p*s0.x + q0p*s1.x, B = q1p*s0.y + q0p*s1.y; float det = max(dot(T, T), dot(B, B)), sc = det == 0. ? 0. : inversesqrt(det); normal = normalize(T*gN.x*sc*.8 + B*gN.y*sc*.8 + normal*gN.z); }` : '',
-    emit:k.sheen ? 'totalEmissiveRadiance += diffuseColor.rgb*pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.)*.25*vec3(jvLum(vAmb));' : '' });
+    emit:k.sheen ? 'totalEmissiveRadiance += diffuseColor.rgb*pow(saturate(1. - abs(dot(normal, normalize(vViewPosition)))), 3.)*.25*vec3(jvLum(vAmb));' : '' });
 }
 export function picMaterial(LU, tex, o = {}){ return patch(new THREE.MeshStandardMaterial({ map:tex, vertexColors:true, roughness:o.rough ?? .55, side:o.side ?? THREE.FrontSide, transparent:!!o.alpha, alphaTest:o.alphaTest || 0, depthWrite:!o.alpha, polygonOffset:!!o.alpha, polygonOffsetFactor:-2, polygonOffsetUnits:-2 }), LU, { key:'pic' + (o.key || ''), defines:o.defs || {}, map:o.map, uniforms:o.uniforms, fpars:o.fpars, emit:o.emit }); }
 /* poça: espelha a sala. O raio refletido acha a parede ou o teto da sala; a cor ali vem das sondas de luz mais o facho da lanterna */
