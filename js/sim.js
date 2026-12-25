@@ -133,7 +133,7 @@ export class Sim {
   walk(e, dt, speed, pass, opens){ // segue o caminho; devolve true quando chega
     if (!e.path || e.pi >= e.path.length){ e.speed = 0; return true; }
     const [tx, tz] = e.path[e.pi]; let dx = tx - e.x, dz = tz - e.z; const d = Math.hypot(dx, dz); if (d < .14){ e.pi++; return e.pi >= e.path.length; }
-    const mv = Math.min(d, speed*dt); dx /= d; dz /= d; for (const q of this.F.doors) if (!q.open && q.leaf && Math.hypot(q.x - e.x, q.z - e.z) < 1.1 + q.w/2 && Math.abs(q.axis === 'z' ? e.z - q.line : e.x - q.line) < .75 && ((q.axis === 'z' ? dz*(q.line - e.z) : dx*(q.line - e.x)) > 0)){ if (opens && !q.locked){ e.wait = (e.wait || 0) + dt; e.speed = 0; if (e.wait > .7){ e.wait = 0; this.emit('porta', { i:q.i, open:true, swing:(q.axis === 'z' ? e.z : e.x) > q.line ? 1 : -1 }); } e.yaw += angDiff(e.yaw, Math.atan2(dx, dz))*Math.min(1, dt*6); return false; } if (!opens && e.under !== q.i){ e.under = q.i; this.emit('fresta', { i:q.i, x:e.x, z:e.z }); } }
+    dx /= d; dz /= d; if (!opens) for (const q of this.F.doors) if (!q.open && q.leaf && Math.abs(q.axis === 'z' ? e.z - q.line : e.x - q.line) < .42 && Math.abs(q.axis === 'z' ? e.x - q.x : e.z - q.z) < q.w/2 + .2) speed *= .28; const mv = Math.min(d, speed*dt); for (const q of this.F.doors) if (!q.open && q.leaf && Math.hypot(q.x - e.x, q.z - e.z) < 1.1 + q.w/2 && Math.abs(q.axis === 'z' ? e.z - q.line : e.x - q.line) < .75 && ((q.axis === 'z' ? dz*(q.line - e.z) : dx*(q.line - e.x)) > 0)){ if (opens && !q.locked){ e.wait = (e.wait || 0) + dt; e.speed = 0; if (e.wait > .7){ e.wait = 0; this.emit('porta', { i:q.i, open:true, swing:(q.axis === 'z' ? e.z : e.x) > q.line ? 1 : -1 }); } e.yaw += angDiff(e.yaw, Math.atan2(dx, dz))*Math.min(1, dt*6); return false; } if (!opens && e.under !== q.i){ e.under = q.i; this.emit('fresta', { i:q.i, x:e.x, z:e.z }); } }
     e.x += dx*mv; e.z += dz*mv; e.speed = speed; e.yaw += angDiff(e.yaw, Math.atan2(dx, dz))*Math.min(1, dt*7); return false;
   }
   route(e, x, z, pass){ e.path = findPath(this.F, e.x, e.z, x, z, pass); e.pi = 1; return !!e.path; }
@@ -150,17 +150,17 @@ export class Sim {
     // termômetro da tensão: perto demais por tempo demais, ele vai embora
     J.heat += dt*(p && d < 7 ? 5.2 : p && d < 13 ? 2.6 : -.8)*(J.state === 'caça' ? 1.25 : 1); J.life -= dt;
     if (J.state !== 'caça' && (J.heat > 100 || J.life < 0)) return this.leaveJoao();
-    if (J.state === 'caça' && J.heat > 190) return this.leaveJoao();
+    if (J.state === 'caça' && J.heat > 125) return this.leaveJoao();
     if (seen){ J.seen += dt*(d < 4 ? 4 : 1.6); if (J.state !== 'caça' && J.seen > .55){ J.state = 'caça'; J.prey = seen.id; J.path = null; this.emit('viu', { who:'joao', p:seen.id }); } } else J.seen = Math.max(0, J.seen - dt*.5);
     if (J.state === 'caça'){
       let q = this.players.get(J.prey); if (seen && (!q || q.down || q.hidden >= 0)) q = seen, J.prey = seen.id;
       const vis = q && this.sees(J, q, 1.5); if (vis){ J.last = [q.x, q.z]; J.lost = 0; } else J.lost = (J.lost || 0) + dt;
       if (q && q.hidden >= 0 && this.t - q.seenHide < 1.2 && Math.hypot(q.x - J.x, q.z - J.z) < 1.7) return this.caught(q);
-      if (J.lost > (q && q.hidden >= 0 && this.t - q.seenHide < 1.5 ? 6 : 3.2) || !J.last){ J.state = 'procura'; J.goal = J.last || [J.x, J.z]; J.search = 9; J.path = null; J.seen = 0; this.emit('perdeu', { who:'joao' }); return; }
+      if (J.lost > (q && q.hidden >= 0 && this.t - q.seenHide < 1.5 ? 6 : 2.4) || !J.last){ J.state = 'procura'; J.goal = J.last || [J.x, J.z]; J.search = 9; J.path = null; J.seen = 0; this.emit('perdeu', { who:'joao' }); return; }
       if (q && !q.down && q.hidden < 0 && Math.hypot(q.x - J.x, q.z - J.z) < 1.0 && q.safe <= this.t && lineOfSight(this.F, J.x, J.z, q.x, q.z)) return this.caught(q);
       J.repath -= dt; if (J.repath <= 0 || !J.path){ J.repath = .3; if (!this.route(J, ...J.last, pass)){ J.state = 'procura'; J.goal = [J.x, J.z]; J.search = 4; return; } }
       // começa devagar e vai pegando vento
-      J.run = Math.min(1, (J.run || 0) + dt*.35); if (vis && Math.hypot(q.x - J.x, q.z - J.z) < 3) J.lunge = 1; this.walk(J, dt, sp*(1.05 + .30*J.run), pass, false);
+      J.run = Math.min(1, (J.run || 0) + dt*.35); if (vis && Math.hypot(q.x - J.x, q.z - J.z) < 3) J.lunge = 1; this.walk(J, dt, sp*(1.03 + .22*J.run), pass, false);
     } else {
       J.run = 0; if (J.state === 'procura'){ J.search -= dt; if (J.search < 0){ J.state = 'ronda'; J.path = null; } }
       if (!J.path || J.pi >= J.path.length){ J.pause = (J.pause ?? 0) - dt; J.speed = 0; if (J.pause > 0){ J.yaw += Math.sin(this.t*1.4)*dt*1.1; return; } J.pause = J.state === 'procura' ? .5 : this.rng.range(.6, 2.2); let g = J.goal; J.goal = null; if (!g && p){ // ronda: puxado para perto do jogador, mas nunca direto nele
@@ -172,7 +172,7 @@ export class Sim {
   leaveJoao(){ const J = this.joao, C = this.def.joao; J.active = false; J.state = 'fora'; J.path = null; J.goal = null; J.timer = this.rng.range(...C.hide)*this.lv.away; this.emit('some', { who:'joao', x:J.x, z:J.z }); }
   caught(p){
     const J = this.joao, s = this.def.start; J.catches++; const drop = []; for (const t of ['fuse', 'slide', 'dev', 'stop', 'fix']) for (let n = this.inv[t]; n > 0; n--){ const a = drop.length*2.1, [x, z] = resolveCircle(this.F, p.x + Math.cos(a)*.45, p.z + Math.sin(a)*.45, .2); drop.push({ id:this.nextId + drop.length, type:t, x, y:groundAt(this.F, x, z) + .02, z, room:this.F.roomOf(x, z)?.k, rot:a }); }
-    if (drop.length) this.emit('cai', { items:drop }); this.emit('pegou', { p:p.id, n:J.catches, x:J.x, z:J.z }); const at = this.flags.finale ? [18.5, 25.4] : s; this.emit('volta', { p:p.id, x:at[0], z:at[1], yaw:FACE[s[2]] }); J.active = false; J.state = 'fora'; J.path = null; J.goal = null; J.timer = this.rng.range(...this.def.joao.hide)*this.lv.away + 8; }
+    if (drop.length) this.emit('cai', { items:drop }); this.emit('pegou', { p:p.id, n:J.catches, x:J.x, z:J.z }); const at = this.flags.finale ? [18.5, 25.4] : s; this.emit('volta', { p:p.id, x:at[0], z:at[1], yaw:FACE[s[2]] }); J.active = false; J.state = 'fora'; J.path = null; J.goal = null; J.timer = this.rng.range(...this.def.joao.hide)*this.lv.away + 22; }
 
   /* ---------- o Lambe-Lambe ---------- */
   stepLambe(dt){

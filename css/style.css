@@ -64,7 +64,7 @@ button{background:none;border:0;cursor:pointer;touch-action:manipulation}
 .scr{position:absolute;inset:0;overflow:auto;padding:calc(var(--vh)*6) calc(var(--vw)*6);background:#000c;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#555 #0000}
 .title{background:linear-gradient(90deg,#000e 0,#0009 42%,#0002 75%);display:flex;flex-direction:column;justify-content:space-between;gap:20px;overflow:hidden auto}
 .title h1{font:400 clamp(44px,calc(var(--vw)*8.4),132px)/.88 var(--sl);letter-spacing:-.02em;color:var(--p)}
-.title h1 span{display:block;font:400 .39em/1.1 var(--ha);letter-spacing:0;color:var(--l);transform:rotate(-2.5deg) translate(.35em,-.02em);transform-origin:0 0}
+.title h1 span{display:block;font:400 .56em/1 var(--ha);letter-spacing:0;color:var(--l);transform:rotate(-2.5deg) translate(.35em,-.02em);transform-origin:0 0}
 .film{display:flex;gap:0;background:#0b0907;width:max-content;max-width:none;margin-left:calc(var(--vw)*-6);padding:19px 0 19px calc(var(--vw)*6);position:relative}
 .film:before,.film:after{content:"";position:absolute;left:0;right:0;height:9px;background:repeating-linear-gradient(90deg,var(--p) 0 11px,transparent 11px 22px);opacity:.82}
 .film:before{top:5px}.film:after{bottom:5px}

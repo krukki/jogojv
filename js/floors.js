@@ -6,7 +6,7 @@
    low/high = cor do barrado e da parede; lamp = tipo de luminária e grupo:
      g 'E' sempre acesa, 'P' só com energia, '-' queimada; flick = pisca. */
 const cream = [0.80, 0.76, 0.66], white = [0.82, 0.82, 0.78], bege = [0.74, 0.68, 0.56], cinza = [0.62, 0.62, 0.60];
-const verde = [0.20, 0.36, 0.29], azul = [0.20, 0.31, 0.43], vinho = [0.36, 0.13, 0.13], ocre = [0.52, 0.36, 0.16], petroleo = [0.14, 0.32, 0.34];
+const verde = [0.24, 0.34, 0.28], azul = [0.25, 0.31, 0.37], vinho = [0.36, 0.13, 0.13], ocre = [0.52, 0.36, 0.16], petroleo = [0.20, 0.30, 0.30];
 
 export const FLOORS = [
   /* ------------------------------------------------------------------ */

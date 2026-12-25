@@ -5,7 +5,7 @@ export const TITLE = 'João Vitão', SUBTITLE = 'Não se Mexa';
 
 export const INTRO = [
   { text:'Chegou hoje, sem remetente. Uma foto de turma do Colégio Santa Otília, fechado desde 1998.', art:'envelope' },
-  { text:'Terceira fila, entre a menina de trança e o menino de óculos, tem um recorte branco no formato de uma pessoa.', art:'turma' },
+  { text:'Na fila do meio, entre dois alunos, tem um recorte branco no formato de uma pessoa.', art:'turma' },
   { text:'O seu formato.', art:'recorte' },
   { text:'No verso, a lápis: “falta você”.', art:'verso' },
   { text:'São 23h47. O portão está aberto.', art:'portao' },
