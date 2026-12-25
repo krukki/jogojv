@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { FLOORS } from '../js/floors.js'; import { Sim, movePlayer } from '../js/sim.js'; import { findPath, lineOfSight } from '../js/plan.js';
 
 export function play(floor, seed, o = {}){
-  const S = new Sim({ floor, seed, level:o.level || 'normal' }), p = S.addPlayer(1), st = { t:0, spots:0, caught:0, flashes:0, exposed:0, tocou:0, joaoTime:0, lambeTime:0, anda:0, nan:0, stuck:0, max:0, doors:0 }; p.stam = 1; let path = null, pi = 0, goalId = null, flee = 0, sinceMove = 0, avoid = new Map(); const lidas = new Set(); const dt = 1/30, D = S.def;
+  const S = new Sim({ floor, seed, level:o.level || 'normal', mode:o.mode || 'historia', time:o.time }), p = S.addPlayer(1), rival = o.mode && Object.assign(S.addPlayer(2, { role:'joao' }), { x:-50, z:-50 }), st = { t:0, spots:0, caught:0, flashes:0, exposed:0, tocou:0, joaoTime:0, lambeTime:0, anda:0, nan:0, stuck:0, max:0, doors:0 }; p.stam = 1; let path = null, pi = 0, goalId = null, flee = 0, sinceMove = 0, avoid = new Map(); const lidas = new Set(); const dt = 1/30, D = S.def;
   const pass = d => !d.locked;
   const goal = () => { // o que falta fazer, na ordem
     const T = S.targets(), by = id => T.find(t => t.id === id), it = T.filter(t => t.kind === 'item' && (o.notes || !t.item.note) && (avoid.get(t.id) || 0) < S.t);
@@ -59,4 +59,7 @@ test('a saída da foto só existe com os três pedaços na moldura, e juntar ped
   const f = FLOORS.findIndex(d => d.parados), S = new Sim({ floor:f, seed:3 }), p = S.addPlayer(1); assert.ok(!S.targets().some(t => t.id === 'saida')); let n = 0; const anda = () => { for (let t = 0; t < 20; t += .1){ p.safe = 1e9; S.update(.1); } return S.parados.filter(e => e.awake).length; };
   S.paradoT = 0; n = anda(); assert.equal(n, 2); for (const it of S.items.filter(i => i.type === 'pedaco')){ p.x = it.x; p.z = it.z; assert.ok(S.act(1, 'i' + it.id)); const m = anda(); assert.ok(m > n); n = m; }
   p.x = S.F.device.x; p.z = S.F.device.z; assert.ok(S.act(1, 'dev')); assert.ok(S.flags.mural); assert.ok(S.targets().some(t => t.id === 'saida')); p.x = 18; p.z = 13.5; assert.ok(S.act(1, 'saida')); assert.equal(S.over.r, 'subiu');
+});
+test('Pega-pega: os alunos conseguem cumprir e sair de cada andar', () => {
+  for (const n of [0, 1, 2]) for (let seed = 1; seed <= 8; seed++){ const r = play(n, seed*7919, { mode:'versus', time:480 }); assert.ok(['subiu', 'alunos'].includes(r.over?.r), `andar ${n}, semente ${seed}: ${JSON.stringify(r.over)}`); }
 });
