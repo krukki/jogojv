@@ -68,6 +68,7 @@ node tests/navegador/historia.cjs 0 fuga     # joga de verdade, no navegador (an
 node tests/navegador/celular.cjs             # telas e dedos, com o celular deitado e em pé
 node tests/navegador/som.cjs                 # os sons existem e nada estoura
 node tests/navegador/conforto.cjs            # ajustes, pausa e o que fica salvo
+node tests/navegador/menus.cjs               # menus só com teclado ou controle, e desistir de conectar
 node tests/navegador/historia.cjs 0 velar tudo # a história inteira numa partida só
 node tests/navegador/rede.cjs historia       # três pessoas numa sala: historia, versus ou infeccao, e o andar
 
