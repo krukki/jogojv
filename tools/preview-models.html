@@ -1,0 +1,16 @@
+<!DOCTYPE html><meta charset=utf8><style>body{margin:0;background:#333}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';import {GLTFLoader} from '../vendor/three/addons/loaders/GLTFLoader.js';import {MeshoptDecoder} from '../vendor/three/addons/libs/meshopt_decoder.module.js';
+const names=new URLSearchParams(location.search).get('n').split(',');const cols=6,cw=300,ch=250,rows=Math.ceil(names.length/cols);
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(cols*cw,rows*ch);document.body.append(r.domElement);r.setScissorTest(true);r.toneMapping=THREE.ACESFilmicToneMapping;
+const L=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);const out=[];
+for(let i=0;i<names.length;i++){const s=new THREE.Scene();s.background=new THREE.Color(0x4a4f55);s.add(new THREE.HemisphereLight(0xffffff,0x888888,2.2));const d=new THREE.DirectionalLight(0xffffff,2.5);d.position.set(2,3,2.5);s.add(d);
+const g=(await L.loadAsync('../assets/models/'+names[i]+'.glb')).scene;s.add(g);const b=new THREE.Box3().setFromObject(g),c=b.getCenter(new THREE.Vector3()),z=b.getSize(new THREE.Vector3());
+s.add(new THREE.ArrowHelper(new THREE.Vector3(0,0,1),new THREE.Vector3(c.x,b.min.y,b.max.z),z.length()*.25,0x3355ff));s.add(new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(b.max.x,b.min.y,c.z),z.length()*.25,0xff3333));
+const cam=new THREE.PerspectiveCamera(35,cw/ch,.01,100),k=z.length()*1.75;cam.position.set(c.x+k*.45,c.y+k*.35,c.z+k*.8);cam.lookAt(c);
+const x=(i%cols)*cw,y=(rows-1-(i/cols|0))*ch;r.setViewport(x,y,cw,ch);r.setScissor(x,y,cw,ch);r.render(s,cam);
+const t=document.createElement('div');t.style=`position:absolute;left:${x+4}px;top:${(i/cols|0)*ch+2}px;color:#fff;font:11px sans-serif`;t.textContent=names[i]+' ['+b.min.toArray().map(v=>v.toFixed(2))+'] ['+b.max.toArray().map(v=>v.toFixed(2))+']';document.body.append(t);
+out.push([names[i],...b.min.toArray(),...b.max.toArray()].map(v=>typeof v=='number'?+v.toFixed(3):v).join(' '))}
+window.OUT=out;document.title='ok';
+</script>

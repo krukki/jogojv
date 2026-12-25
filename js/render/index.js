@@ -1,0 +1,68 @@
+/* Desenha o jogo. Quem usa: js/main.js (e as ferramentas de teste). Só recebe estado, nunca muda regras. */
+import * as THREE from 'three';
+import { TexLib, noiseTexture, cookieTexture, loadImage } from './textures.js';
+import { lightUniforms, patch, LN } from './materials.js';
+import { WorldView } from './world.js';
+import { Post } from './post.js';
+import { Joao, Lambe, Mate } from './actors.js';
+import { clamp, damp } from '../util.js';
+const V3 = THREE.Vector3;
+
+export const QUALITY = {
+  baixa:{ tex:512, glb:256, msaa:0, bloom:3, shadow:512, scale:.7, shafts:false, mirror:0 },
+  media:{ tex:1024, glb:512, msaa:2, bloom:4, shadow:1024, scale:.85, shafts:true, mirror:256 },
+  alta:{ tex:1024, glb:1024, msaa:4, bloom:5, shadow:2048, scale:1, shafts:true, mirror:640 },
+};
+export class Renderer {
+  constructor(canvas, quality = 'alta'){
+    this.q = QUALITY[quality]; this.qName = quality; const r = this.gl = new THREE.WebGLRenderer({ canvas, antialias:false, powerPreference:'high-performance', stencil:false });
+    r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = quality === 'baixa' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; r.info.autoReset = false;
+    this.lib = new TexLib(r, this.q.tex); this.texMax = this.q.glb; this.LU = lightUniforms(); this.LU.tNoise.value = noiseTexture(256); this.post = new Post(r, this.q); this.post.u.tNoise.value = this.LU.tNoise.value;
+    this.cam = new THREE.PerspectiveCamera(66, 1, .04, 90); this.cam.rotation.order = 'YXZ'; this.time = 0; this.dyn = 1; this.groups = [1, 1, 0, 1, 0]; this.lightning = 0; this.mates = new Map(); this.lights = [];
+    const t = this.torch = new THREE.SpotLight(0xffffff, 0, 34, .80, .04, 1.45); t.map = cookieTexture(); t.castShadow = true; t.shadow.mapSize.set(this.q.shadow, this.q.shadow); t.shadow.camera.near = .12; t.shadow.camera.far = 26; t.shadow.bias = -.0006; t.shadow.normalBias = .018; t.shadow.radius = 2.2; this.aim = new V3(0, 0, -1);
+    this.dust = this.makeDust(); this.setLevels();
+  }
+  setLevels(){}
+  mirrorMaterial(){ const u = this.mirU = { tM:{ value:null }, uMM:{ value:new THREE.Matrix4() }, uOn:{ value:0 } }; return patch(new THREE.MeshStandardMaterial({ color:0x0b0c0c, roughness:.12, metalness:0, vertexColors:true }), this.LU, { key:'espelho', uniforms:u, fpars:'uniform sampler2D tM; uniform mat4 uMM; uniform float uOn;', emit:'{ vec4 q = uMM*vec4(vWP, 1.); vec2 m = q.xy/q.w; float g = texture2D(tNoise, vWP.xy*1.1 + vWP.z*1.1).r*.65 + texture2D(tNoise, vWP.yz*2.7 + vWP.x*2.7).g*.35; vec3 r = texture2D(tM, m + (texture2D(tNoise, vWP.xy*3. + vWP.z*3.).rg - .5)*.006).rgb; float old = smoothstep(.60, .80, g); totalEmissiveRadiance += (uOn > .5 ? r*vec3(.80, .84, .82) : vAmb*.25)*(1. - old*.85); }' }); }
+  makeDust(){ const n = 420, g = new THREE.BufferGeometry(), p = new Float32Array(n*3); for (let i = 0; i < n*3; i++) p[i] = Math.random(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const u = this.dustU = { uC:{ value:new V3() }, uT:{ value:0 }, uP:{ value:new V3() }, uD:{ value:new V3() }, uK:{ value:0 }, uS:{ value:1 }, uA:{ value:new V3() } };
+    const m = new THREE.ShaderMaterial({ uniforms:u, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, vertexShader:`uniform vec3 uC, uP, uD; uniform float uT, uS; varying float vA; varying float vL; void main(){ vec3 b = vec3(5., 3., 5.); vec3 p = position*b + vec3(sin(uT*.13 + position.z*40.)*.4, uT*.02 + sin(uT*.21 + position.x*50.)*.2, cos(uT*.11 + position.y*30.)*.4); p = mod(p - uC, b) - b*.5 + uC; vec3 d = p - uP; float l = length(d); float c = dot(d/l, uD); vL = smoothstep(.86, .985, c)/(1. + l*l*.45); vec4 mv = viewMatrix*vec4(p, 1.); vA = smoothstep(.15, .6, -mv.z)*smoothstep(2.6, 1.4, -mv.z); gl_Position = projectionMatrix*mv; gl_PointSize = uS*(.6 + fract(position.x*91.)*1.2)/max(.2, -mv.z); }`, fragmentShader:'uniform float uK; uniform vec3 uA; varying float vA, vL; void main(){ vec2 d = gl_PointCoord - .5; float a = smoothstep(.5, .1, length(d))*vA; gl_FragColor = vec4((vec3(1., .96, .88)*vL*uK + uA*.12)*a, 1.); }' });
+    const s = new THREE.Points(g, m); s.frustumCulled = false; s.renderOrder = 6; return s; }
+  async init(){ await Promise.all(['Reenie Beanie', 'Special Elite', 'Bevan', 'Homemade Apple', 'Archivo'].map(f => document.fonts.load(`20px "${f}"`, 'ãç'))); this.photo = await loadImage('joao-vitao.jpeg'); }
+  async loadFloor(F, onStep){ if (this.view) this.view.dispose(); this.lib.pending.length = 0; const v = this.view = new WorldView(this, F); v.scene.fog = null; await v.build(onStep); if (!this.joao){ this.joao = new Joao(this, this.photo); this.lambe = new Lambe(this); await this.lib.ready(); } v.scene.add(this.torch, this.torch.target, this.dust, this.joao.root, this.lambe.root); for (const m of this.mates.values()) v.scene.add(m.root); this.F = F; this.resize(); return v; }
+  // compila tudo antes de jogar, para não travar na primeira porta aberta
+  async warm(){ const v = this.view, all = new Set(this.F.rooms.map(r => r.k)); v.visible = all; v.visKey = '*'; for (const l of v.roomMeshes.values()) for (const m of l) m.visible = true; for (const b of v.batches) v.pack(b); this.joao.root.visible = this.lambe.root.visible = true; this.torch.intensity = 1; this.applyLights(0); try { await this.gl.compileAsync(v.scene, this.cam); } catch { this.gl.compile(v.scene, this.cam); } v.visKey = ''; }
+  resize(){ const c = this.gl.domElement, w = Math.max(2, c.clientWidth), h = Math.max(2, c.clientHeight), dpr = Math.min(window.devicePixelRatio || 1, this.qName === 'alta' ? 2 : 1.5), k = this.q.scale*this.dyn; let W = Math.round(w*dpr*k), H = Math.round(h*dpr*k); const lim = this.qName === 'alta' ? 2560 : this.qName === 'media' ? 1600 : 1120, m = Math.max(W, H); if (m > lim){ W = Math.round(W*lim/m); H = Math.round(H*lim/m); } if (this.W === W && this.H === H) return; this.W = W; this.H = H; this.gl.setPixelRatio(1); this.gl.setSize(W, H, false); this.post.resize(W, H); this.cam.aspect = w/h; this.cam.updateProjectionMatrix(); this.dustU.uS.value = H/360; }
+  setFov(f){ this.cam.fov = f; this.cam.updateProjectionMatrix(); }
+  mate(id, color, name){ let m = this.mates.get(id); if (!m){ m = new Mate(this, color, name); this.mates.set(id, m); this.view?.scene.add(m.root); } return m; }
+  dropMate(id){ const m = this.mates.get(id); if (m){ m.root.removeFromParent(); m.dispose(); this.mates.delete(id); } }
+  // luzes dos cinco grupos: lua, sempre, energia, e as que piscam
+  applyLights(dt){ const LU = this.LU, G = LU.uG.value, t = this.time, d = this.F.def, g = this.groups, moon = [.42, .60, 1.0], n = (a, s) => { const x = Math.sin(t*a + s)*Math.sin(t*a*1.73 + s*2.1) + Math.sin(t*a*.37 + s); return x; };
+    const f1 = n(9.1, 1) > -.45 ? (Math.sin(t*61) > -.96 ? 1 : .35) : (Math.sin(t*47) > .2 ? .55 : .05), f2 = n(7.3, 4) > -.55 ? 1 : (Math.sin(t*53) > 0 ? .5 : .04);
+    const L = this.lightning, mk = .75*(d.moon || 0)*g[0]*(1 + L*22); G[0].set(moon[0]*mk + L*.05, moon[1]*mk + L*.05, moon[2]*mk + L*.06); const E = d.tint.E, P = d.tint.P, k = 1.25; G[1].set(...E).multiplyScalar(k*g[1]); G[2].set(...P).multiplyScalar(k*g[2]); G[3].set(...E).multiplyScalar(k*g[3]*f1); G[4].set(...P).multiplyScalar(k*g[4]*f2);
+    const e = this.view.uEm.value; e[0].set(0, 0, 0); for (let i = 1; i < 5; i++) e[i].copy(G[i]).multiplyScalar(d.tint.E[1] < .2 && (i === 1 || i === 3) ? 6 : 8); e[5].set(0, 0, 0); this.flick = f1; if (this.view.glass){ this.view.glass.uniforms.uSky.value.set(.05, .075, .125).multiplyScalar(d.moon || 0); this.view.glass.uniforms.uFlash.value = L*30; } }
+  // s: { cam:{x,y,z,yaw,pitch,roll}, torch:{on,power,red}, lights:[{x,y,z,range,color,dir,cone}], joao, lambe, mates }
+  frame(dt, s){
+    if (!this.view) return; this.time += dt; const { LU, cam, view, post } = this; LU.uTime.value = post.u.time.value = this.time;
+    cam.position.set(s.cam.x, s.cam.y, s.cam.z); cam.rotation.set(s.cam.pitch, s.cam.yaw, s.cam.roll || 0); cam.updateMatrixWorld(); this.lightning = Math.max(0, this.lightning - dt*(this.lightning > .5 ? 3 : 1.6)); this.applyLights(dt); view.updateDoors(dt);
+    const hf = 2*Math.atan(Math.tan(cam.fov*Math.PI/360)*cam.aspect); view.updateVisible(s.cam.x, s.cam.z, s.cam.yaw, Math.abs(s.cam.pitch) > .9 ? Math.PI*2 : hf/Math.max(.5, Math.cos(s.cam.pitch)));
+    // lanterna: um pouco abaixo e à direita do olho, com atraso
+    const fw = new V3(0, 0, -1).applyQuaternion(cam.quaternion), rt = new V3(1, 0, 0).applyQuaternion(cam.quaternion), T = this.torch; this.aim.lerp(fw, 1 - Math.exp(-14*dt)).normalize(); const bob = s.cam.bob || 0; T.position.copy(cam.position).addScaledVector(rt, .16 + Math.sin(bob)*.012).addScaledVector(fw, .05); T.position.y -= .20 - Math.abs(Math.cos(bob))*.012; T.target.position.copy(T.position).addScaledVector(this.aim, 5).add(new V3(0, .10, 0)); T.target.updateMatrixWorld(); const pw = s.torch.on ? s.torch.power : 0; T.intensity = 62*pw; T.visible = true; T.color.setRGB(...(s.torch.red ? [1, .035, .012] : [1, .955, .87]));
+    this.dustU.uC.value.copy(cam.position); this.dustU.uP.value.copy(T.position); this.dustU.uD.value.copy(this.aim); this.dustU.uT.value = this.time; this.dustU.uK.value = pw*(s.torch.red ? .25 : .9); view.sample(s.cam.x, 1.5, s.cam.z, this._a || (this._a = [new V3(), new V3(), new V3()])); this.dustU.uA.value.copy(this._a[0]);
+    // atores
+    if (s.joao) this.joao.update(dt, s.joao, view, this.time); else this.joao.root.visible = false; if (s.lambe) this.lambe.update(dt, s.lambe, view, this.time, s.onStep); else { this.lambe.root.visible = false; this.lambe.first = true; }
+    const list = []; if (this.joao.root.visible){ const p = this.joao.lpos, k = this.joao.power; list.push({ x:p.x, y:p.y, z:p.z, range:8.5, color:[3.0*k, .16*k, .05*k] }); } for (const l of s.lights || []) list.push(l);
+    if (pw > .05 && !s.torch.red) list.push({ bounce:1, x:0, y:0, z:0 });
+    list.sort((a, b) => (b.pri || 0) - (a.pri || 0)); for (let i = 0; i < LN; i++){ const l = list[i]; if (!l){ LU.uLC.value[i].w = 0; continue; }
+      if (l.bounce){ const h = this.hit(T.position, this.aim, 9); if (!h){ LU.uLC.value[i].w = 0; continue; } const k = 1.5*pw/(1 + h.d*.55); LU.uLP.value[i].set(h.x, h.y, h.z, 5.5); LU.uLC.value[i].set(k, k*.92, k*.8, 1); LU.uLD.value[i].set(0, 0, 0, -1); view.castVis(i, h.x, h.z, 5.5); continue; }
+      LU.uLP.value[i].set(l.x, l.y, l.z, l.range); LU.uLC.value[i].set(...l.color, 1); if (l.dir) LU.uLD.value[i].set(...l.dir, l.cone); else LU.uLD.value[i].set(0, 0, 0, -1); view.castVis(i, l.x, l.z, l.range); }
+    view.nearLamps(s.cam.x, s.cam.z, LU.uG.value); if (view.shafts) view.shafts.visible = true;
+    this.gl.info.reset(); this.mirror(); this.gl.setRenderTarget(post.rt); this.gl.setClearColor(0x000000, 1); this.gl.clear(); this.gl.render(view.scene, cam); post.render();
+  }
+  // onde a lanterna bate: usado na luz que rebate
+  hit(o, d, max){ const F = this.F; for (let t = .4; t < max; t += .18){ const x = o.x + d.x*t, y = o.y + d.y*t, z = o.z + d.z*t; const r = F.roomOf(x, z); let k = !r || y < .02 || y > r.h; if (!k) for (const c of F.colliderIndex[Math.floor(z)*F.W + Math.floor(x)]) if (x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y > c.y0 && y < c.y1){ k = true; break; } if (!k) for (const q of F.doors) if (!q.open && q.leaf && q.kind !== 'grille' && Math.abs((q.axis === 'z' ? z : x) - q.line) < .1 && (q.axis === 'z' ? x > q.u0 && x < q.u1 : z > q.u0 && z < q.u1)){ k = true; break; } if (k){ t = Math.max(.25, t - .35); return { x:o.x + d.x*t, y:clamp(o.y + d.y*t, .12, 3), z:o.z + d.z*t, d:t }; } } return null; }
+  mirror(){ if (!this.mirU) return; const U = this.mirU; U.uOn.value = 0; if (!this.q.mirror) return; const c = this.cam; let best = null, bd = 8; for (const p of this.F.props){ if (!p.model.startsWith('mirror') || !this.view.visible.has(p.room)) continue; const n = new V3(Math.sin(p.rot), 0, Math.cos(p.rot)), d = c.position.clone().sub(new V3(p.x, 1.57, p.z)), l = d.length(); if (d.dot(n) > .02 && l < bd){ bd = l; best = { p, n }; } } if (!best) return;
+    const o = new V3(best.p.x, 1.57, best.p.z).addScaledVector(best.n, .017), n = best.n; const m = this.mcam || (this.mcam = new THREE.PerspectiveCamera(), this.mrt = new THREE.WebGLRenderTarget(this.q.mirror, this.q.mirror, { type:THREE.HalfFloatType }), this.mcam); const refl = v => v.clone().addScaledVector(n, -2*n.dot(v.clone().sub(o))), dir = v => v.clone().addScaledVector(n, -2*n.dot(v)); const fw = new V3(0, 0, -1).applyQuaternion(c.quaternion), up = new V3(0, 1, 0).applyQuaternion(c.quaternion); m.position.copy(refl(c.position)); m.up.copy(dir(up)); m.lookAt(m.position.clone().add(dir(fw))); m.projectionMatrix.copy(c.projectionMatrix); m.updateMatrixWorld();
+    // plano de corte no espelho
+    const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n, o).applyMatrix4(m.matrixWorldInverse), cp = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), P = m.projectionMatrix, e = P.elements, q = new THREE.Vector4((Math.sign(cp.x) + e[8])/e[0], (Math.sign(cp.y) + e[9])/e[5], -1, (1 + e[10])/e[14]); cp.multiplyScalar(2/cp.dot(q)); e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1; e[14] = cp.w; m.projectionMatrixInverse.copy(P).invert();
+    U.uMM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(P).multiply(m.matrixWorldInverse); const jv = this.joao.root.visible; this.dust.visible = false; this.gl.setRenderTarget(this.mrt); this.gl.clear(); U.tM.value = null; this.gl.render(this.view.scene, m); this.dust.visible = true; U.tM.value = this.mrt.texture; U.uOn.value = 1; this.gl.shadowMap.autoUpdate = true; }
+}
