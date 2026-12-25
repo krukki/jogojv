@@ -49,7 +49,7 @@ A versão antiga do jogo está inteira em [`antigo/`](antigo/index.html).
 
 ### Mudou parede, porta, móvel grande ou lâmpada?
 
-A luz do andar precisa ser recalculada (uns dez minutos, com `g++` instalado):
+A luz do andar precisa ser recalculada (uns vinte minutos, com `g++` instalado):
 
 ```
 npm i --no-save @gltf-transform/core @gltf-transform/extensions meshoptimizer sharp
