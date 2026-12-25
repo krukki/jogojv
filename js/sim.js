@@ -13,18 +13,21 @@ export const LEVELS = {
 };
 export const SPEED = { walk:2.15, run:4.35, crouch:1.1, blur:2.9 };
 export const RED_R = 4.6;
-const STACK = ['fuse', 'slide', 'dev', 'stop', 'fix', 'filter'];
+export const PARTS = ['fuse', 'slide', 'dev', 'stop', 'fix', 'pedaco']; // o que se junta para o aparelho do andar
+const STACK = [...PARTS, 'filter'];
 
 export class Sim {
   constructor(o){
     this.o = o; this.mode = o.mode || 'historia'; this.floorN = o.floor || 0; this.def = FLOORS[this.floorN]; this.seed = o.seed >>> 0; this.lv = LEVELS[o.level || 'normal']; this.guest = !!o.guest; this.story = this.mode === 'historia';
-    this.F = buildFloor(this.def); this.rng = makeRng(this.seed ^ 0x9e37); this.t = 0; this.bell = (this.def.bell || 0)*(.8 + .4*this.rng()); this.ev = []; this.players = new Map(); this.flags = {}; this.inv = { key:[], fuse:0, slide:0, dev:0, stop:0, fix:0, filter:0 }; this.placed = { fuse:0, slide:0, dev:0, stop:0, fix:0 }; this.kept = new Set(o.kept || []);
+    this.F = buildFloor(this.def); this.rng = makeRng(this.seed ^ 0x9e37); this.t = 0; this.bell = (this.def.bell || 0)*(.8 + .4*this.rng()); this.ev = []; this.players = new Map(); this.flags = {}; this.inv = { key:[], filter:0 }; this.placed = {}; for (const t of PARTS) this.inv[t] = this.placed[t] = 0; this.kept = new Set(o.kept || []);
     this.items = []; this.nextId = 1; this.place(makeRng(this.seed)); this.over = null;
     const J = this.def.joao; this.joaos = []; this.joao = { active:false, state:'fora', x:0, z:0, yaw:0, speed:0, timer:J ? J.first*this.lv.away : 1e9, path:null, pi:0, repath:0, seen:0, stun:0, heat:0, catches:0, lunge:0 };
     const L = this.def.lambe; this.lambe = { active:false, state:'fora', x:0, z:0, yaw:0, speed:0, timer:L ? L.first*this.lv.away : 1e9, charge:0, shots:0, path:null, pi:0, repath:0, stun:0, pitch:0, target:null };
     if (this.mode !== 'historia'){ this.joao.timer = 1e9; this.lambe.timer = 1e9; if (this.mode === 'infeccao' || this.mode === 'versus') this.flags.power = true; }
     if (this.floorN > 0) this.flags.power = true; // a chave geral, religada no térreo, vale para o prédio todo
     if (o.finale) this.flags.revealed = true;
+    // os Parados: colegas da foto. Só andam quando ninguém está olhando
+    const Q = this.def.parados, rp = makeRng(this.seed ^ 0x51ab); this.parados = Q && this.story ? Q.posts.map(([x, z], i) => { const c = navNearest(this.F, x, z), [a, b] = navPos(this.F, c); return { i, x:a, z:b, yaw:rp()*6.28, speed:0, awake:false, pose:rp.int(0, 2), hold:0, stun:0, path:null, pi:0, repath:0 }; }) : null; this.paradoT = Q ? Q.first*this.lv.away : 1e9;
     this.radios = this.F.props.filter(p => p.model === 'boombox').map((p, i) => ({ i, x:p.x, y:p.y + .2, z:p.z, rot:p.rot, on:false, left:0, rest:0, beat:0 }));
   }
   /* ---------- onde cai cada coisa ---------- */
@@ -37,7 +40,7 @@ export class Sim {
     const add = (type, p, x = {}) => { if (!p) throw new Error(`${d.id}: sem lugar para ${type}`); this.items.push({ id:this.nextId++, type, x:p.x, y:p.y, z:p.z, room:p.room, rot:rng()*6.28, ...x }); return p; };
     const it = d.items, key = (it.key || [])[0]?.[0], closed = reach(new Set()), keyed = key ? reach(new Set(F.doors.filter(q => q.lock?.key === key).map(q => q.i))) : closed;
     if (key) add('key', pick(closed, p => p.d < 14 ? .05 : 1), { key });
-    for (const t of ['fuse', 'slide', 'dev', 'stop', 'fix']){ const list = this.items.filter(i => STACK.includes(i.type)); for (let n = 0; n < (it[t] || 0); n++){ const p = add(t, pick(keyed.filter(p => !(t !== 'fuse' && t !== 'slide' && p.room === d.device?.room)), spread(list))); list.push(p); } }
+    for (const t of PARTS){ const list = this.items.filter(i => STACK.includes(i.type)); for (let n = 0; n < (it[t] || 0); n++){ const p = add(t, pick(keyed.filter(p => !(t !== 'fuse' && t !== 'slide' && p.room === d.device?.room)), d.prefer ? p => spread(list)(p)*(d.prefer.includes(p.room) ? 5 : 1) : spread(list))); list.push(p); } }
     // páginas da história
     if (this.story) for (const n of NOTES[d.id]){ const rooms = n.r; let p = null; for (const rm of rng.shuffle(rooms).concat(rooms)){ p = pick(keyed.filter(q => q.room === rm)); if (p) break; } if (!p) p = pick(keyed); add('note', p, { note:n.id }); }
     // o código do armário: um número em cada sala
@@ -84,7 +87,7 @@ export class Sim {
     for (const it of this.items) T.push({ id:'i' + it.id, kind:'item', x:it.x, y:it.y + .04, z:it.z, r:1.95, item:it });
     F.lockers.forEach((l, i) => T.push({ id:'l' + i, kind:'locker', x:l.x + Math.sin(l.rot)*.3, y:1.15, z:l.z + Math.cos(l.rot)*.3, r:1.6, locker:l, i }));
     if (F.device && !(this.flags[F.device.id])) T.push({ id:'dev', kind:'device', x:F.device.x + Math.sin(F.device.rot)*.2, y:F.device.y, z:F.device.z + Math.cos(F.device.rot)*.2, r:2, dev:F.device });
-    if (d.exit && F.stair[d.exit]){ const s = F.stair[d.exit]; T.push({ id:'saida', kind:'exit', x:s.x - s.dir[0]*.5, y:.9, z:s.z - s.dir[1]*.5, r:2.2 }); }
+    if (d.exit && F.stair[d.exit] && (!d.exitFlag || this.flags[d.exitFlag])){ const s = F.stair[d.exit]; T.push({ id:'saida', kind:'exit', x:s.x - s.dir[0]*.5, y:.9, z:s.z - s.dir[1]*.5, r:2.2 }); }
     for (const p of this.players.values()) if (p.down && !p.gone) T.push({ id:'p' + p.id, kind:'rescue', x:p.x, y:1, z:p.z, r:1.9, who:p });
     for (const R of this.radios) T.push({ id:'r' + R.i, kind:'radio', x:R.x + Math.sin(R.rot)*.15, y:R.y, z:R.z + Math.cos(R.rot)*.15, r:1.9, radio:R });
     if (this.flags.empty) for (const c of this.choices()) T.push(c);
@@ -117,12 +120,13 @@ export class Sim {
   useDevice(p, D, x){
     if (D.kind === 'keypad'){ if (!x.code){ return false; } if (String(x.code) === this.code.join('')){ this.emit('ganha', { items:D.gives, p:p.id }); this.emit('liga', { flag:D.id, p:p.id }); } else { this.emit('errou', { p:p.id }); this.noise(D.x, D.z, 9); } return true; }
     let any = false; for (const [t, n] of Object.entries(D.need)) if (this.inv[t] > 0 && this.placed[t] < n){ const k = Math.min(this.inv[t], n - this.placed[t]); this.emit('poe', { type:t, n:k, p:p.id }); any = true; }
-    if (Object.entries(D.need).every(([t, n]) => this.placed[t] >= n)){ this.emit('liga', { flag:D.id, p:p.id }); this.noise(D.x, D.z, 18); if (D.id === 'power' && this.def.joao) this.joao.timer = Math.min(this.joao.timer, 14); if (D.id === 'projector') this.lambe.timer = Math.min(this.lambe.timer, 6); return true; }
+    if (Object.entries(D.need).every(([t, n]) => this.placed[t] >= n)){ this.emit('liga', { flag:D.id, p:p.id }); this.noise(D.x, D.z, 18); if (D.id === 'power' && this.def.joao) this.joao.timer = Math.min(this.joao.timer, 14); if (D.id === 'mural'){ this.paradoT = 0; for (const e of this.parados || []) if (!this.watched(e)){ e.awake = true; e.hold = 1.5; const s = this.hiddenSpot(7, 18, d => !d.locked && d.kind !== 'front'); if (s) [e.x, e.z] = s; e.path = null; } } if (D.id === 'projector') this.lambe.timer = Math.min(this.lambe.timer, 6); return true; }
     if (!any) this.emit('falta', { p:p.id }); return true;
   }
   // flash na mão: atordoa quem estiver na frente
   bulb(pid){ const p = this.players.get(pid); if (!p || p.down) return; this.emit('estouro', { p:pid, x:p.x, z:p.z, yaw:p.yaw }); const see = (e, r) => { const d = Math.hypot(e.x - p.x, e.z - p.z), a = Math.atan2(-(e.x - p.x), -(e.z - p.z)); return d < r && (d < 1.6 || Math.abs(angDiff(p.yaw, a)) < .75) && lineOfSight(this.F, p.x, p.z, e.x, e.z); };
     const J = this.joao, L = this.lambe; if (J.active && see(J, 9)){ J.stun = 5; J.state = 'tonto'; J.heat = 100; this.emit('cegou', { who:'joao' }); } if (L.active && see(L, 11) && !this.flags.finale){ L.stun = 3; L.state = 'tonto'; L.charge = 0; this.emit('cegou', { who:'lambe' }); }
+    if (this.parados){ let n = 0; for (const e of this.parados) if (see(e, 10)){ e.stun = 9; e.path = null; n++; } if (n) this.emit('cegou', { who:'parados' }); }
     for (const q of this.players.values()) if (q.role === 'joao' && !q.down && see(q, 9)) this.emit('atordoa', { p:q.id, t:5 }); }
   noise(x, z, r){ const J = this.joao; if (J.active && ['ronda', 'procura'].includes(J.state) && J.stun <= 0 && Math.hypot(J.x - x, J.z - z) < r){ J.state = 'procura'; J.goal = [x, z]; J.path = null; J.search = 7; } const L = this.lambe; if (L.active && L.state === 'anda' && Math.hypot(L.x - x, L.z - z) < r) L.hear = [x, z]; }
 
@@ -132,7 +136,7 @@ export class Sim {
     for (const p of this.players.values()){ if (p.down || p.hidden >= 0 || p.role === 'joao') continue; p.noise -= dt; if (p.noise <= 0 && p.speed > .4){ p.noise = .45; this.noise(p.x, p.z, p.crouch ? .8 : p.speed > 3 ? 11 : 3.6); } if (p.exit && this.def.exit){ const s = this.F.stair[this.def.exit]; if (Math.hypot(s.x - p.x, s.z - p.z) > 4) p.exit = false; } }
     // rádio ligado: chama os dois de longe até a fita acabar
     for (const R of this.radios){ if (R.on){ if ((R.beat -= dt) <= 0){ R.beat = 2.5; this.noise(R.x, R.z, 30); } if ((R.left -= dt) <= 0){ R.rest = 35; this.emit('radio', { i:R.i, on:false }); } } else R.rest = Math.max(0, R.rest - dt); }
-    if (this.mode === 'historia'){ this.stepJoao(dt); this.stepLambe(dt); this.finale(dt); }
+    if (this.mode === 'historia'){ this.stepJoao(dt); this.stepLambe(dt); if (this.parados) this.stepParados(dt); this.finale(dt); }
     else this.round(dt);
   }
   lit(p){ return p.light && !p.red; }
@@ -179,7 +183,7 @@ export class Sim {
   }
   leaveJoao(){ const J = this.joao, C = this.def.joao; J.active = false; J.state = 'fora'; J.path = null; J.goal = null; J.timer = this.rng.range(...C.hide)*this.lv.away; this.emit('some', { who:'joao', x:J.x, z:J.z }); }
   caught(p){
-    const J = this.joao, s = this.def.start; J.catches++; const drop = []; for (const t of ['fuse', 'slide', 'dev', 'stop', 'fix']) for (let n = this.inv[t]; n > 0; n--){ const a = drop.length*2.1, [x, z] = resolveCircle(this.F, p.x + Math.cos(a)*.45, p.z + Math.sin(a)*.45, .2); drop.push({ id:this.nextId + drop.length, type:t, x, y:groundAt(this.F, x, z) + .02, z, room:this.F.roomOf(x, z)?.k, rot:a }); }
+    const J = this.joao, s = this.def.start; J.catches++; const drop = []; for (const t of PARTS) for (let n = this.inv[t]; n > 0; n--){ const a = drop.length*2.1, [x, z] = resolveCircle(this.F, p.x + Math.cos(a)*.45, p.z + Math.sin(a)*.45, .2); drop.push({ id:this.nextId + drop.length, type:t, x, y:groundAt(this.F, x, z) + .02, z, room:this.F.roomOf(x, z)?.k, rot:a }); }
     if (drop.length) this.emit('cai', { items:drop }); this.emit('pegou', { p:p.id, n:J.catches, x:J.x, z:J.z }); const at = this.flags.finale ? [18.5, 25.4] : s; this.emit('volta', { p:p.id, x:at[0], z:at[1], yaw:FACE[s[2]] }); J.active = false; J.state = 'fora'; J.path = null; J.goal = null; J.timer = this.rng.range(...this.def.joao.hide)*this.lv.away + 22; }
 
   /* ---------- o Lambe-Lambe ---------- */
@@ -207,6 +211,28 @@ export class Sim {
   inFrame(L, p){ const d = Math.hypot(p.x - L.x, p.z - L.z), a = Math.atan2(p.x - L.x, p.z - L.z); return p.hidden < 0 && !p.down && p.safe <= this.t && d < 14 && Math.abs(angDiff(L.yaw, a)) < .72 && !this.inRed(p) && lineOfSight(this.F, L.x, L.z, p.x, p.z, p.crouch ? .7 : 1.25); }
   // cada jogador julga o próprio movimento (sem atraso de rede) e avisa: parado = exposto
   expose(pid){ const p = this.players.get(pid); if (!p || p.down || this.over) return; const n = p.shots + 1; this.emit('exposto', { p:pid, n }); p.safe = this.t + 1.2; if (n >= this.lv.shots){ this.emit('preso', { p:pid, x:p.x, z:p.z }); if (!this.alive.length) this.emit('fim', { r:'revelado' }); } }
+
+  /* ---------- os Parados ---------- */
+  get pedacos(){ return this.inv.pedaco + this.placed.pedaco; }
+  // alguém está vendo este ponto? No escuro do fim, só a lanterna segura
+  watched(e){ const dark = this.flags.mural; for (const p of this.alive){ if (p.hidden >= 0) continue; const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz); if (d > 32) continue; const a = Math.abs(angDiff(p.yaw, Math.atan2(-dx, -dz))); if (a > (dark && d > 3.2 ? this.lit(p) ? .62 : -1 : 1.05)) continue; if (d < .5) return true; const nx = -dz/d*.24, nz = dx/d*.24; for (const k of [0, 1, -1]) if (lineOfSight(this.F, p.x, p.z, e.x + nx*k, e.z + nz*k, 1.5)) return true; } return false; }
+  stepParados(dt){
+    const Q = this.def.parados, L = this.parados, pass = d => !d.locked && d.kind !== 'front', A = this.alive; if (!A.length) return; this.paradoT -= dt;
+    // quanto mais pedaços juntos, mais gente anda
+    const want = this.flags.mural ? L.length : Q.awake[Math.min(3, this.pedacos)];
+    if (this.paradoT <= 0 && L.filter(e => e.awake).length < want){ this.paradoT = 2.5; const c = L.filter(e => !e.awake && !this.watched(e)).map(e => [this.nearest(e)[1], e]).filter(q => q[0] > 6).sort((a, b) => a[0] - b[0])[0]; if (c){ c[1].awake = true; c[1].hold = 1; } }
+    for (const e of L){
+      e.seen = this.watched(e); if (e.stun > 0){ e.stun -= dt; e.speed = 0; continue; } if (!e.awake) continue;
+      if (e.seen){ if (e.speed > 0 || e.moved){ e.pose = this.rng.int(3, 7); e.moved = false; const [p, d] = this.nearest(e); if (p && d < 9) e.yaw = Math.atan2(p.x - e.x, p.z - e.z); if (d < 5) this.emit('parou', { i:e.i, x:e.x, z:e.z }); } e.speed = 0; e.hold = .35/this.lv.speed; continue; }
+      if (e.hold > 0){ e.hold -= dt; e.speed = 0; continue; }
+      const [p, d] = this.nearest(e, q => q.hidden < 0 && q.safe <= this.t);
+      if (p && d < .95 && lineOfSight(this.F, e.x, e.z, p.x, p.z)) return this.touched(e, p);
+      e.repath -= dt; if (e.repath <= 0 || !e.path){ e.repath = p ? .45 : 4; const g = p ? [p.x, p.z] : this.hiddenSpot(6, 20, pass); if (!g || !this.route(e, ...g, pass)){ e.speed = 0; continue; } }
+      if (L.some(o => o !== e && o.awake && Math.hypot(o.x - e.x, o.z - e.z) < .6 && p && Math.hypot(o.x - p.x, o.z - p.z) < d)){ e.speed = 0; continue; } // fila: um não atravessa o outro
+      this.walk(e, dt, Q.speed*this.lv.speed*(p && d > 16 ? 1.4 : 1), pass, true); if (e.speed > 0) e.moved = true;
+    }
+  }
+  touched(e, p){ const pass = d => !d.locked && d.kind !== 'front'; this.emit('tocou', { p:p.id, i:e.i, x:e.x, z:e.z }); this.expose(p.id); p.safe = this.t + 5; for (const q of this.parados) if (q.awake){ const s = this.hiddenSpot(10, 30, pass); if (s) [q.x, q.z] = s; q.path = null; q.speed = 0; q.hold = 3; q.moved = false; } }
 
   /* ---------- estúdio: três chapas, depois a escolha ---------- */
   finale(dt){

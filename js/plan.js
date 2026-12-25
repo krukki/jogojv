@@ -11,7 +11,7 @@ const DIRS = { N:[0, -1], S:[0, 1], W:[-1, 0], E:[1, 0] };
 export const FACING = { N:0, S:Math.PI, W:Math.PI/2, E:-Math.PI/2 };   // giro para ficar de costas para a parede
 
 export function buildFloor(def){
-  const { W, H } = def, rng = makeRng(hashStr(def.id));
+  const { W, H } = def, rng = makeRng(hashStr(def.base || def.id));
   const keys = Object.keys(def.rooms), grid = new Int8Array(W*H).fill(-1);
   const rooms = keys.map((k, i) => {
     const d = def.rooms[k];
@@ -95,7 +95,7 @@ export function buildFloor(def){
       // rodapé: junta os trechos contínuos
       let cur = null; const runs = [];
       for (const [p, q] of low){ if (q - p < .02) continue; if (cur && Math.abs(cur[1] - p) < 1e-6) cur[1] = q; else runs.push(cur = [p, q]); }
-      if (r.wall !== 'tile' && r.wall !== 'brick' && r.wall !== 'concrete' && r.type !== 'courtyard') for (const [p, q] of runs) F.trims.push({ axis:ax, plane, side, u0:p, u1:q, room:r.k });
+      if (r.wall !== 'tile' && r.wall !== 'brick' && r.wall !== 'concrete' && r.wall !== 'branco' && !r.sky) for (const [p, q] of runs) F.trims.push({ axis:ax, plane, side, u0:p, u1:q, room:r.k });
       // espessura dos vãos (metade de cada lado; janela: inteira)
       for (const h of holes){
         const key = ax + line + ':' + h.u0;
@@ -141,7 +141,7 @@ export function buildFloor(def){
 
   /* ---------- luminárias ---------- */
   const lamp = (r, x, z, [kind, g, flick]) => {
-    const drop = kind === 'tube' ? .06 : kind === 'bulb' ? (r.h > 3.5 ? 1.3 : .7) : kind === 'safe' ? .45 : 0;
+    const drop = kind === 'tube' ? .06 : kind === 'bulb' ? (r.h > 3.5 ? 1.3 : .7) : kind === 'safe' ? .45 : kind === 'luz' ? .9 : 0;
     F.lamps.push({ x, z, y:kind === 'candle' ? 1.18 : r.h - drop, h:r.h, kind, group:g, flick:!!flick, room:r.k, along:r.box.x1 - r.box.x0 >= r.box.z1 - r.box.z0 ? 'x' : 'z' });
   };
   for (const r of rooms){

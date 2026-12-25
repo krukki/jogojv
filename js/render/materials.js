@@ -10,7 +10,8 @@ const v4 = n => Array.from({ length:n }, () => new THREE.Vector4());
 export function lightUniforms(){
   return { tLM:{ value:null }, tProbe:{ value:null }, uPD:{ value:new THREE.Vector4(1, 1, 1, 1) }, uG:{ value:Array.from({ length:5 }, () => new THREE.Vector3()) },
     uLP:{ value:v4(LN) }, uLC:{ value:v4(LN) }, uLD:{ value:v4(LN) }, tVis:{ value:null },
-    uSP:{ value:v4(SN) }, uSC:{ value:v4(SN) }, uSB:{ value:v4(SN) }, tNoise:{ value:null }, uTime:{ value:0 }, uWet:{ value:1 }, uTP:{ value:new THREE.Vector3() }, uTD:{ value:new THREE.Vector3(0, 0, -1) }, uTC:{ value:new THREE.Color(0, 0, 0) } };
+    uSP:{ value:v4(SN) }, uSC:{ value:v4(SN) }, uSB:{ value:v4(SN) }, tNoise:{ value:null }, uTime:{ value:0 }, uWet:{ value:1 }, uTP:{ value:new THREE.Vector3() }, uTD:{ value:new THREE.Vector3(0, 0, -1) }, uTC:{ value:new THREE.Color(0, 0, 0) },
+    uVelho:{ value:1 }, uBr:{ value:new THREE.Vector3() }, uSolR:{ value:new THREE.Vector4() }, uSolD:{ value:new THREE.Vector4(0, 1, 0, 3) }, uSolC:{ value:new THREE.Vector3() } }; // só na fotografia: paredes limpas, papel em branco e o sol do pátio
 }
 const VERT_PARS = `
 varying vec3 vWP;
@@ -60,7 +61,7 @@ jvW = modelMatrix*jvW; vWP = jvW.xyz; jvN = normalize(mat3(modelMatrix)*jvN);
 const FRAG_PARS = `
 varying vec3 vWP;
 uniform vec3 uG[5]; uniform vec4 uLP[${LN}]; uniform vec4 uLC[${LN}]; uniform vec4 uLD[${LN}]; uniform highp sampler2D tVis;
-uniform vec4 uSP[${SN}]; uniform vec4 uSC[${SN}]; uniform vec4 uSB[${SN}]; uniform sampler2D tNoise; uniform float uTime; uniform float uWet;
+uniform vec4 uSP[${SN}]; uniform vec4 uSC[${SN}]; uniform vec4 uSB[${SN}]; uniform sampler2D tNoise; uniform float uTime; uniform float uWet; uniform float uVelho; uniform vec3 uBr; uniform vec4 uSolR; uniform vec4 uSolD; uniform vec3 uSolC;
 vec3 gN = vec3(0., 0., 1.); float gRough = .8; float gMetal = 0.; float gOcc = 1.;
 #ifdef JV_LM
   uniform sampler2D tLM; varying vec2 vLM; varying vec3 vT; varying vec3 vBt; varying vec3 vLow; varying vec3 vHigh; varying vec2 vInfo; varying vec2 vUvm;
@@ -108,6 +109,11 @@ const LIGHTS = `
       irradiance += uLC[i].rgb*at*.05*PI;
     #endif
   }
+  #ifndef JV_LM
+    // sol nos objetos do pátio (nas paredes e no chão ele já vem no mapa de luz); o muro faz sombra
+    if (uSolC.x > 0. && vWP.x > uSolR.x && vWP.x < uSolR.z && vWP.z > uSolR.y && vWP.z < uSolR.w){ vec3 D = uSolD.xyz; float t = min(((D.x > 0. ? uSolR.z : uSolR.x) - vWP.x)/D.x, ((D.z > 0. ? uSolR.w : uSolR.y) - vWP.z)/D.z);
+      jl.direction = normalize((viewMatrix*vec4(D, 0.)).xyz); jl.color = uSolC*smoothstep(uSolD.w - .06, uSolD.w + .06, vWP.y + D.y*t)*gOcc; jl.visible = true; RE_Direct(jl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }
+  #endif
   // reflexo das lâmpadas: ponto do tubo mais perto do raio refletido
   if (material.roughness < .75) for (int i = 0; i < ${SN}; i++){
     if (uSC[i].w == 0. && uSP[i].w == 0.) continue;
@@ -157,7 +163,7 @@ export function wallMaterial(LU, lib, kind){
       vec3 col = paint*pl; gN = texture2D(tPn, w/${P.tile.toFixed(2)}).xyz*2. - 1.; gN.xy *= .7; gRough = ${kind === 'paint' ? 'mix(.42, .74, smoothstep(-.004, .004, e))' : '.74'} + (pl - 1.)*.3 + (n2.g - .5)*.2;
       // descascado: mais perto do chão, do teto e onde o ruído manda
       float wear = n1.r*.62 + n2.g*.30 + n2.b*.13, bias = .20*exp(-h*2.6) + .22*exp(-(H - h)*2.1);
-      float m = wear + bias - ${kind === 'ext' ? '.56' : '.735'}, chip = smoothstep(.0, .012, m), lip = smoothstep(-.03, 0., m)*(1. - chip);
+      float m = wear + bias - ${kind === 'ext' ? '.56' : '.735'} - (1. - uVelho)*.4, chip = smoothstep(.0, .012, m), lip = smoothstep(-.03, 0., m)*(1. - chip);
       vec3 d = texture2D(tD, w/${D.tile.toFixed(2)}).rgb*vec3(.9, .92, .95); vec3 dn = texture2D(tDn, w/${D.tile.toFixed(2)}).xyz*2. - 1.;
       col = mix(col*(1. + lip*.25), d, chip); gN = mix(gN, dn, chip); gRough = mix(gRough, .92, chip); vec2 g = vec2(dFdx(m), dFdy(m)); gOcc *= 1. - .5*smoothstep(.03, 0., m)*chip;
       ${C ? `{ float ch = ${full ? '99.' : kind === 'tile' ? '2.05' : '1.62'}, on = step(h, ch);
@@ -168,7 +174,7 @@ export function wallMaterial(LU, lib, kind){
         col = mix(col, c, on); gN = mix(gN, cn, on); gRough = mix(gRough, ca.g, on); gOcc *= mix(1., ca.r, on); ${!full ? `float bd = smoothstep(.05, .044, abs(h - ch - .02)); col = mix(col, ${kind === 'panel' ? 'vec3(.09, .035, .018)' : 'vec3(.30, .32, .30)'}*pl, bd); gRough = mix(gRough, .45, bd); gN.y += bd*(h - ch - .02)*14.;` : ''} }` : ''}
       // sujeira: escorridos que descem do teto, encardido embaixo e na altura da mão
       float drip = texture2D(tNoise, vec2(w.x*.55 + sd, w.y*.035)).g, dirt = smoothstep(.5, 1., drip)*smoothstep(H - 2.4, H, h)*.75 + exp(-h*5.)*.55 + smoothstep(.55, .9, n1.g)*.35;
-      col *= mix(vec3(1.), vec3(.42, .36, .27), clamp(dirt, 0., .9)); gRough += dirt*.12;
+      col *= mix(vec3(1.), vec3(.42, .36, .27), clamp(dirt, 0., .9)*mix(.22, 1., uVelho)); gRough += dirt*.12*uVelho;
       diffuseColor.rgb = col*.92; }`,
     rough:'float roughnessFactor = clamp(gRough, .08, 1.);', metal:'float metalnessFactor = 0.;', normal:N_STRUCT });
 }
@@ -182,7 +188,7 @@ export function floorMaterial(LU, lib, kind){
       vec3 c = texture2D(tC, w/${S.tile.toFixed(2)}).rgb, a = texture2D(tCa, w/${S.tile.toFixed(2)}).rgb; gN = texture2D(tCn, w/${S.tile.toFixed(2)}).xyz*2. - 1.;
       c = mix(vec3(jvLum(c)), c, ${k.sat.toFixed(2)})*vec3(${k.tint.map(v => v.toFixed(3)).join(',')}); c *= .82 + .36*n1.r;
       float ao = texture2D(tLM, vLM*vec2(1., .5) + vec2(0., .5)).b, dirt = clamp((1. - ao)*1.1 + smoothstep(.55, .95, n1.g)*.5 + (n2.g - .5)*.25, 0., 1.);
-      c = mix(c, vec3(.055, .045, .035), dirt*.55); gRough = clamp(a.g ${k.r < 0 ? '-' : '+'} ${Math.abs(k.r).toFixed(2)} + dirt*.38, .12, 1.);
+      dirt *= mix(.3, 1., uVelho); c = mix(c, vec3(.055, .045, .035), dirt*.55); gRough = clamp(a.g ${k.r < 0 ? '-' : '+'} ${Math.abs(k.r).toFixed(2)} + dirt*.38, .12, 1.);
       // umidade: poças rasas que espelham a luz
       float wet = smoothstep(.70, .80, n1.r*.72 + n2.r*.30)*uWet; c *= 1. - .45*wet; gRough = mix(gRough, .07, wet); gN = normalize(mix(gN, vec3(0., 0., 1.), wet*.85));
       gOcc *= a.r; diffuseColor.rgb = c; }`,
@@ -194,8 +200,13 @@ export function ceilMaterial(LU, lib, kind){
     map:`
     { vec2 w = vUvm; float sd = vInfo.y; vec4 n1 = texture2D(tNoise, w*.07 + sd), n2 = texture2D(tNoise, w*.24 + sd); vec3 c = texture2D(tC, w/2.).rgb; gN = texture2D(tCn, w/2.).xyz*2. - 1.; c = ${kind === 'cement' ? 'c' : 'vec3(jvLum(c))*vec3(2.5, 2.4, 2.2)'};
       // manchas de infiltração com borda escura
-      float s = n1.r*.7 + n2.g*.32, st = smoothstep(.60, .70, s), ring = smoothstep(.055, 0., abs(s - .615)); c *= mix(vec3(1.), vec3(.68, .56, .38), st*.7); c *= 1. - ring*.35*vec3(.5, .8, 1.); float hole = smoothstep(.835, .845, s); c = mix(c, vec3(.05, .04, .03), hole); gRough = .9; diffuseColor.rgb = c; }`,
+      float s = n1.r*.7 + n2.g*.32 - (1. - uVelho)*.5, st = smoothstep(.60, .70, s), ring = smoothstep(.055, 0., abs(s - .615)); c *= mix(vec3(1.), vec3(.68, .56, .38), st*.7); c *= 1. - ring*.35*vec3(.5, .8, 1.); float hole = smoothstep(.835, .845, s); c = mix(c, vec3(.05, .04, .03), hole); gRough = .9; diffuseColor.rgb = c; }`,
     rough:'float roughnessFactor = gRough;', metal:'float metalnessFactor = 0.;', normal:N_STRUCT });
+}
+// o que não saiu na foto: papel sem imagem. Sem quina, sem distância
+export function brancoMaterial(LU){
+  return patch(new THREE.MeshStandardMaterial(), LU, { key:'branco', defines:{ JV_LM:1 }, map:'{ gRough = 1.; diffuseColor.rgb = vec3(.5); }', rough:'float roughnessFactor = 1.;', metal:'float metalnessFactor = 0.;',
+    emit:'{ float ao = texture2D(tLM, vLM*vec2(1., .5) + vec2(0., .5)).b; totalEmissiveRadiance += uBr*(.86 + .14*smoothstep(.25, .95, ao))*(.98 + .04*texture2D(tNoise, vUvm*.7).g); }' });
 }
 export function plainStruct(LU){   // vãos
   return patch(new THREE.MeshStandardMaterial(), LU, { key:'jamb', defines:{ JV_LM:1 }, map:'{ vec4 n = texture2D(tNoise, vWP.xy*.4 + vWP.z*.4); diffuseColor.rgb = vHigh*(.7 + .35*n.g); gRough = .8; }', rough:'float roughnessFactor = gRough;', metal:'float metalnessFactor = 0.;' });
@@ -240,15 +251,15 @@ export function glbMaterial(LU, src){ const m = src.clone(); m.envMapIntensity =
 export function lampMaterial(LU, uEm){ return patch(new THREE.MeshStandardMaterial({ color:0x999488, roughness:.3 }), LU, { key:'lamp', defines:{ JV_LAMP:1 }, uniforms:{ uEm }, fpars:'uniform vec3 uEm[6];', emit:'totalEmissiveRadiance += uEm[int(vLamp + .5)];' }); }
 /* ---------- vidro das janelas: noite, chuva e relâmpago lá fora ---------- */
 export function glassMaterial(LU){
-  return new THREE.ShaderMaterial({ uniforms:{ uTime:LU.uTime, tNoise:LU.tNoise, uSky:{ value:new THREE.Vector3(.05, .07, .11) }, uFlash:{ value:0 } },
+  return new THREE.ShaderMaterial({ uniforms:{ uTime:LU.uTime, tNoise:LU.tNoise, uSky:{ value:new THREE.Vector3(.05, .07, .11) }, uFlash:{ value:0 }, uDia:{ value:0 } },
     vertexShader:`varying vec3 vW; varying vec2 vU; varying vec3 vN2; void main(){ vec4 w = modelMatrix*instanceMatrix*vec4(position, 1.); vW = w.xyz; vU = uv*vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz)); vN2 = normalize(mat3(instanceMatrix)*normal); gl_Position = projectionMatrix*viewMatrix*w; }`,
-    fragmentShader:`varying vec3 vW; varying vec2 vU; varying vec3 vN2; uniform float uTime, uFlash; uniform vec3 uSky; uniform sampler2D tNoise;
+    fragmentShader:`varying vec3 vW; varying vec2 vU; varying vec3 vN2; uniform float uTime, uFlash, uDia; uniform vec3 uSky; uniform sampler2D tNoise;
       void main(){ vec2 p = vU*vec2(7., 2.2); float col = floor(p.x), sp = texture2D(tNoise, vec2(col*.137, .3)).a; float dr = 0.;
         for (int i = 0; i < 2; i++){ float fi = float(i); vec2 q = vU*vec2(9. + fi*6., 1.6); float c = floor(q.x), r = texture2D(tNoise, vec2(c*.0371 + fi*.31, .7)).a; float y = fract(q.y + uTime*(.10 + r*.35) + r*7.); float x = fract(q.x) - .5 + sin(q.y*8. + r*20.)*.16; dr += smoothstep(.16, .0, abs(x))*smoothstep(.0, .06, y)*smoothstep(.34, .06, y)*step(.35, r); }
-        float drops = smoothstep(.72, .80, texture2D(tNoise, vU*2.7).b);
+        dr *= 1. - uDia; float drops = smoothstep(.72, .80, texture2D(tNoise, vU*2.7).b)*(1. - uDia);
         vec3 d = normalize(vW - cameraPosition); d.xz += (dr*.35 + drops*.18)*vN2.zx; d.y += drops*.25 + dr*.1; float h = d.y/max(.2, length(d.xz)); float a = atan(d.z, d.x);
         float tree = .10 + .26*texture2D(tNoise, vec2(a*.35, .13)).r + .16*texture2D(tNoise, vec2(a*1.9, .6)).g + .05*texture2D(tNoise, vec2(a*7., .2)).b;
-        float cl = texture2D(tNoise, vec2(a*.16 + uTime*.002, h*.22)).r; vec3 c = uSky*(.35 + 1.1*cl)*(.8 + .7*exp(-abs(h)*3.)); c += uSky*uFlash*(2. + 9.*cl); c *= mix(.06, 1., smoothstep(tree - .012, tree + .02, h));
+        float cl = texture2D(tNoise, vec2(a*.16 + uTime*.002, h*.22)).r; vec3 c = uSky*(.35 + 1.1*cl)*(.8 + .7*exp(-abs(h)*3.)); c += uSky*uFlash*(2. + 9.*cl); c = mix(c, uSky*(.85 + .3*cl), uDia); c *= mix(mix(.06, .34, uDia), 1., smoothstep(tree - .012, tree + .02, h));
         c += uSky*(dr*.5 + drops*.25); gl_FragColor = vec4(c, 1.); }` });
 }
 export { SETS };

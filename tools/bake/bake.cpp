@@ -45,9 +45,11 @@ struct Lamp { V p; int kind, g, ax; float pw; };
 vector<Lamp> LS; float moonK; const V MOON=norm({-.46f,.62f,-.64f}), MOON2=norm({.52f,.6f,.61f});
 const int CH=5;
 // lua: um lado do prédio recebe luz direta; do outro há a claridade da cidade
-static float sky(V d){ if(d.y<0) return .012f; float h=1-d.y; return .035f+.05f*h*h*h; }
-static void direct(V p, V n, Rng& r, float* o){
-  for(int m=0;m<2;m++){ V d=norm((m?MOON2:MOON)+V{(r()-.5f)*.03f,(r()-.5f)*.03f,(r()-.5f)*.03f}); float c=dot(n,d); if(c>0){ Hit h; if(!trace<true>(p,d,200,h)) o[0]+=c*(m?.42f:1.f)*moonK; } }
+bool DIA=false; const V SOL=norm({.42f,.78f,.46f}); // na fotografia é dia: um sol só e o céu claro
+static float sky(V d){ if(DIA){ if(d.y<0) return .10f; float h=1-d.y; return .15f+.09f*h*h; } if(d.y<0) return .012f; float h=1-d.y; return .035f+.05f*h*h*h; }
+static void direct(V p, V n, Rng& r, float* o, bool sol=true){
+  if(DIA){ if(sol){ V d=norm(SOL+V{(r()-.5f)*.012f,(r()-.5f)*.012f,(r()-.5f)*.012f}); float c=dot(n,d); if(c>0){ Hit h; if(!trace<true>(p,d,200,h)) o[0]+=c*1.9f; } } }
+  else for(int m=0;m<2;m++){ V d=norm((m?MOON2:MOON)+V{(r()-.5f)*.03f,(r()-.5f)*.03f,(r()-.5f)*.03f}); float c=dot(n,d); if(c>0){ Hit h; if(!trace<true>(p,d,200,h)) o[0]+=c*(m?.42f:1.f)*moonK; } }
   // lâmpadas próximas: uma por grupo, sorteada pela contribuição
   float w[CH]={0}; int pick[CH]={-1,-1,-1,-1,-1}; float pw[CH]={0};
   for(size_t i=0;i<LS.size();i++){ const Lamp& l=LS[i]; V d=l.p-p; float d2=dot(d,d); if(d2>260) continue; float e=l.pw/(d2+.3f)*(dot(n,d)>-.7f?1:.02f); w[l.g]+=e; if(r()*w[l.g]<e){ pick[l.g]=i; pw[l.g]=e; } }
@@ -64,7 +66,7 @@ static void radiance(V p, V d, Rng& r, float* o, float& dist, bool& back){
 int main(int argc, char** argv){
   FILE* f=fopen(argv[1],"rb"); fseek(f,0,SEEK_END); long sz=ftell(f)/4; rewind(f); vector<float> D(sz); if(fread(D.data(),4,sz,f)!=(size_t)sz) return 1; fclose(f);
   int spp=atoi(argv[3]); size_t p=0; auto g=[&]{ return D[p++]; };
-  size_t nt=g(); int nq=g(), nl=g(), S=g(), nx=g(), ny=g(), nz=g(); moonK=g()*.5f; g(); g(); vector<float> PY(ny); for(auto& v:PY) v=g();
+  size_t nt=g(); int nq=g(), nl=g(), S=g(), nx=g(), ny=g(), nz=g(); moonK=g()*.5f; if(moonK<0){ DIA=true; moonK=1; } g(); g(); vector<float> PY(ny); for(auto& v:PY) v=g();
   struct Q { V o,u,v,n; float w,h; int x,y,cw,ch; }; vector<Q> QS(nq); for(auto& q:QS){ float a[18]; for(auto& v:a) v=g(); q={{a[0],a[1],a[2]},{a[3],a[4],a[5]},{a[6],a[7],a[8]},{a[9],a[10],a[11]},a[12],a[13],(int)a[14],(int)a[15],(int)a[16],(int)a[17]}; }
   for(int i=0;i<nl;i++){ float a[7]; for(auto& v:a) v=g(); if(a[4]<0) continue; float pw=a[3]==0?1.15f:a[3]==1?.85f:a[3]==2?.42f:.18f; if(a[6]>3.8f) pw*=1.9f; LS.push_back({{a[0],a[1],a[2]},(int)a[3],(int)a[4],(int)a[5],pw}); }
   vector<char> ok(nx*nz); for(auto& v:ok) v=g()>0;
@@ -89,7 +91,7 @@ int main(int argc, char** argv){
   vector<float> PR(nx*ny*nz*3*6,0.f); int ps=spp*2;
   #pragma omp parallel for schedule(dynamic,4) collapse(2)
   for(int z=0;z<nz;z++) for(int x=0;x<nx;x++) for(int y=0;y<ny;y++){ if(!ok[z*nx+x]) continue; V P{(x+.5f)*.5f,PY[y],(z+.5f)*.5f}; Rng r{(uint32_t)(x*73856093^y*19349663^z*83492791)|1u}; for(int w=0;w<4;w++) r(); int bk=0,tot=0;
-    for(int f=0;f<3;f++){ float a[CH]={0}; int good=0; for(int s=0;s<ps;s++){ V n=f==0?V{0,1,0}:f==1?V{0,-1,0}:V{cosf(s*2.39996f),0,sinf(s*2.39996f)}; float e[CH]={0},ds; bool b; radiance(P,cosdir(n,r(),r()),r,e,ds,b); tot++; if(b){ bk++; continue; } if((s&1)==0){ float q[CH]={0}; direct(P,n,r,q); for(int c=0;c<CH;c++) e[c]+=min(q[c],20.f)*2; } good++; for(int c=0;c<CH;c++) a[c]+=min(e[c],20.f); }
+    for(int f=0;f<3;f++){ float a[CH]={0}; int good=0; for(int s=0;s<ps;s++){ V n=f==0?V{0,1,0}:f==1?V{0,-1,0}:V{cosf(s*2.39996f),0,sinf(s*2.39996f)}; float e[CH]={0},ds; bool b; radiance(P,cosdir(n,r(),r()),r,e,ds,b); tot++; if(b){ bk++; continue; } if((s&1)==0){ float q[CH]={0}; direct(P,n,r,q,!DIA); for(int c=0;c<CH;c++) e[c]+=min(q[c],20.f)*2; } good++; for(int c=0;c<CH;c++) a[c]+=min(e[c],20.f); }
       for(int c=0;c<CH;c++) PR[(((f*ny+y)*nz+z)*nx+x)*6+c]=good?a[c]/good:0; }
     for(int f=0;f<3;f++) PR[(((f*ny+y)*nz+z)*nx+x)*6+5]=bk<tot*.25f; }
   // espalha as válidas para dentro dos móveis

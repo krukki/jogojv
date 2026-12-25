@@ -96,6 +96,9 @@ export const FLOORS = [
     bell:140, joao:{ speed:2.9, first:35, hide:[28,46] }, lambe:{ speed:1.9, first:70, away:[38,60] } },
 
   /* ------------------------------------------------------------------ */
+  null, // 'foto': o térreo ao contrário, montado logo abaixo
+
+  /* ------------------------------------------------------------------ */
   { id:'subsolo', name:'Subsolo', W:38, H:33, tint:{ E:[1.9, .13, .055], P:[2.3, 1.68, 1.0] }, moon:0,
     epigraph:'Luz vermelha acesa: não abra a porta. Tem gente se revelando.',
     rooms:{
@@ -121,3 +124,20 @@ export const FLOORS = [
     items:{ dev:1, stop:1, fix:1, battery:4, bulb:3 },
     joao:{ speed:3.0, first:45, hide:[30,50] }, lambe:{ speed:2.05, first:35, away:[26,44] } },
 ];
+
+/* A FOTOGRAFIA. O térreo de 12 de novembro de 1998, virado como um negativo: de dia, sem chuva, sem relógio.
+   O que a câmera não viu ficou em branco. Mesma mobília do térreo, espelhada (mirror) por furnish.js. */
+const branco = name => ({ name, type:'branco', wall:'branco', low:[1, 1, 1], high:[1, 1, 1], floor:'branco', win:0, front:undefined });
+FLOORS[3] = (d => {
+  const M = d.W, V = (r, o) => ({ ...r, r:r.r.map(([x, y, w, h]) => [M - x - w, y, w, h]), lamps:undefined, lampAt:undefined, ...o }), R = Object.fromEntries(Object.entries(d.rooms).map(([k, r]) => [k, V(r)]));
+  for (const [k, n] of [['Z', 'Em branco'], ['A', 'Em branco'], ['X', 'Em branco']]){ const b = R[k].r[0]; Object.assign(R[k], branco(n), { lampAt:[[.25, .25], [.75, .25], [.25, .75], [.75, .75]].map(([u, v]) => [b[0] + b[2]*u, b[1] + b[3]*v, 'luz', 'E']) }); }
+  R.J = { ...R.J, type:'photocourt', name:'Pátio, 12 de novembro' }; R.Q = { ...R.Q, name:'Coordenação' };
+  const fora = new Set(['12,9,S', '16,9,S', '21,9,S']); // a arquibancada da foto fica nesse lado do pátio
+  return { id:'foto', name:'A fotografia', base:'terreo', mirror:true, day:1, W:d.W, H:d.H, tint:{ E:[1, .97, .90], P:[1, .97, .90] }, moon:0,
+    epigraph:'12 de novembro de 1998, 10h15. Fila do meio, queixo para cima, ninguém respira.', rooms:R,
+    doors:d.doors.filter(q => !fora.has(q.slice(0, 3).join())).map(([x, y, s, w, kind]) => [s === 'S' ? M - x - w : M - 2 - x, y, s, w, kind === 'grille' ? 'open' : kind]),
+    start:[M - d.start[0], d.start[1], 'N'], exit:'J', exitFlag:'mural',
+    device:{ id:'mural', kind:'moldura', room:'Q', side:'W', at:1.55, need:{ pedaco:3 } },
+    items:{ pedaco:3, battery:2, bulb:3 }, prefer:['Z', 'A', 'X'], joao:null, lambe:null,
+    parados:{ speed:2.5, first:16, awake:[2, 3, 5, 8], posts:[[26.4, 19.6], [9.6, 8.4], [12, 2.6], [32, 17.4], [3.4, 10], [31, 1.3], [33.4, 24.6], [17.6, 8.4]] } };
+})(FLOORS[0]);

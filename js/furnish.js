@@ -9,21 +9,25 @@ const PI = Math.PI;
 const BOARDS = { worn_metal_rack:[.43, .92, 1.41], steel_frame_shelves_03:[.657, 1.087], wooden_bookshelf_worn:[.108, .392, .672, .96, 1.277, 1.663], Shelf_01:[.14, .379, .661, .942, 1.224, 1.505, 1.787] };
 export function furnish(F, put, rng, keep){
   const R = rng.range, bounds = m => DIMS[m] || PDIMS[m];
+  // na foto tudo é o térreo ao contrário: os ajudantes trocam oeste por leste, e nada está caído, sujo ou ligado
+  const MI = !!F.def.mirror, S1 = MI ? -1 : 1, lado = s => MI ? { W:'E', E:'W' }[s] || s : s, mx = x => MI ? F.W - x : x;
+  if (F.def.day){ const p0 = put, fora = new Set(['trashbag', 'can_rusted', 'boombox', 'WetFloorSign_01', 'plastic_jerrycan']); put = (m, x, z, rot, o = {}) => fora.has(m) || Math.abs(o.tiltZ || 0) > 1 || Math.abs(o.tiltX || 0) > 1 ? null : p0(m, x, z, rot, o); }
   // encostado numa parede: at = distância (m) desde o começo dela (oeste→leste, norte→sul)
   function wall(r, side, at, model, o = {}){
+    if (MI){ side = lado(side); if (side === 'N' || side === 'S') at = r.box.x1 - r.box.x0 - at; }
     const b = o.size ? [-o.size[0]/2, 0, -o.size[2]/2, o.size[0]/2, o.size[1], o.size[2]/2] : bounds(model), s = o.scale || 1;
     const back = -b[2]*s + T2 + (o.gap ?? (b[2] >= -.001 ? .002 : .035)), q = r.box;
     const x = side === 'W' ? q.x0 + back : side === 'E' ? q.x1 - back : q.x0 + at, z = side === 'N' ? q.z0 + back : side === 'S' ? q.z1 - back : q.z0 + at;
-    return put(model, x, z, FACING[side] + (o.turn || 0), { room:r.k, ...o });
+    return put(model, x, z, FACING[side] + S1*(o.turn || 0), { room:r.k, ...o });
   }
   const hang = (r, side, at, model, y = 0, o = {}) => wall(r, side, at, model, { solid:false, y, ...o });
-  const free = (r, x, z, model, rot = 0, o = {}) => put(model, r.box.x0 + x, r.box.z0 + z, rot, { room:r.k, ...o });
-  const on = (p, model, dx = 0, dz = 0, o = {}) => { if (!p) return null; const c = Math.cos(p.rot), s = Math.sin(p.rot), top = o.top ?? p.box.y1; return put(model, p.x + dx*c + dz*s, p.z - dx*s + dz*c, p.rot + (o.rot || 0), { room:p.room, y:top, on:true, ...o }); };
-  const spot = (p, dx = 0, dz = 0, y) => { if (!p) return; const c = Math.cos(p.rot), s = Math.sin(p.rot); F.spots.push({ x:p.x + dx*c + dz*s, z:p.z - dx*s + dz*c, y:y ?? p.box.y1, room:p.room, prop:p }); };
+  const free = (r, x, z, model, rot = 0, o = {}) => put(model, MI ? r.box.x1 - x : r.box.x0 + x, r.box.z0 + z, S1*rot, { room:r.k, ...o });
+  const on = (p, model, dx = 0, dz = 0, o = {}) => { if (!p) return null; dx *= S1; const c = Math.cos(p.rot), s = Math.sin(p.rot), top = o.top ?? p.box.y1; return put(model, p.x + dx*c + dz*s, p.z - dx*s + dz*c, p.rot + S1*(o.rot || 0), { room:p.room, y:top, on:true, ...o }); };
+  const spot = (p, dx = 0, dz = 0, y) => { if (!p) return; dx *= S1; const c = Math.cos(p.rot), s = Math.sin(p.rot); F.spots.push({ x:p.x + dx*c + dz*s, z:p.z - dx*s + dz*c, y:y ?? p.box.y1, room:p.room, prop:p }); };
   const wallLen = (r, side) => side === 'N' || side === 'S' ? r.box.x1 - r.box.x0 : r.box.z1 - r.box.z0;
-  const decal = (r, side, at, y, w, h, kind, data, o = {}) => { const q = r.box, g = T2 + .004 + (o.lift || 0);
+  const decal = (r, side, at, y, w, h, kind, data, o = {}) => { if (F.def.day && kind !== 'poster') return; if (MI){ side = lado(side); if (side === 'N' || side === 'S') at = r.box.x1 - r.box.x0 - at; } const q = r.box, g = T2 + .004 + (o.lift || 0);
     F.decals.push({ x:side === 'W' ? q.x0 + g : side === 'E' ? q.x1 - g : q.x0 + at, z:side === 'N' ? q.z0 + g : side === 'S' ? q.z1 - g : q.z0 + at, y, rot:FACING[side], w, h, kind, data, room:r.k, side, at }); };
-  const floorDecal = (r, x, z, w, h, kind, rot = R(0, 6.28), data) => F.decals.push({ x:r.box.x0 + x, z:r.box.z0 + z, y:.004 + F.decals.length*.00004 + (F.plats.find(p => !p.ramp && r.box.x0 + x > p.x0 && r.box.x0 + x < p.x1 && r.box.z0 + z > p.z0 && r.box.z0 + z < p.z1)?.y || 0), rot, w, h, kind, data, room:r.k, floor:true });
+  const floorDecal = (r, x, z, w, h, kind, rot = R(0, 6.28), data) => { if (F.def.day) return; F.decals.push({ x:r.box.x0 + x, z:r.box.z0 + z, y:.004 + F.decals.length*.00004 + (F.plats.find(p => !p.ramp && r.box.x0 + x > p.x0 && r.box.x0 + x < p.x1 && r.box.z0 + z > p.z0 && r.box.z0 + z < p.z1)?.y || 0), rot, w, h, kind, data, room:r.k, floor:true }); };
   const lockers = (r, side, from, n) => { for (let k = 0; k < n; k++){ const p = wall(r, side, from + k*.92, 'locker', { tint:k % 3 }); if (p) F.lockers.push({ x:p.x, z:p.z, rot:p.rot, prop:p, room:r.k }); } };
   const shelf = (r, side, at, model = 'worn_metal_rack') => { const p = wall(r, side, at, model); if (!p) return null;
     const lv = BOARDS[model];
@@ -77,6 +81,20 @@ export function furnish(F, put, rng, keep){
       free(r, 3.4, 6.4, 'painted_wooden_bench', .1, { spot:{ y:.655 } }); free(r, 10.7, 1.5, 'painted_wooden_bench', PI - .1, { spot:{ y:.655 } });
       free(r, 1.1, 5.4, 'trashbag', 1); free(r, 12.6, 6.7, 'metal_stool_01', 0, { tiltZ:PI/2, y:.18, solid:false }); free(r, 6, 6.6, 'football', 1);
       stains(r, 7); for (let k = 0; k < 9; k++) floorDecal(r, R(.6, 13.4), R(.6, 7.4), .9, .9, 'leaves');
+    },
+    // o que a câmera não viu: nem canto, nem sombra. Um pedestal, e o que alguém deixou nele
+    branco(r){ const w = r.box.x1 - r.box.x0, d = r.box.z1 - r.box.z0; free(r, w*.5, d*.62, 'pedestal', 0, { size:[.5, .95, .5], data:{ branco:1 }, spot:{ y:.95 } }); },
+    // o dia da foto: a turma na arquibancada, a máquina armada e o recorte de quem falta
+    photocourt(r){
+      const cx = (r.box.x0 + r.box.x1)/2, z0 = r.box.z0, p = put('arquibancada', cx, z0 + 1.2, 0, { room:r.k, force:true }); F.colliders.push({ x0:cx - 3.3, x1:cx + 3.3, z0:z0 + 1.5, z1:z0 + 2.15, y0:0, y1:1.6 });
+      F.stair = F.stair || {}; F.stair.J = { x:cx, z:z0 + 2.7, dir:[0, -1] }; F.turma = [];
+      const vago = new Set(['0,4', '0,5', '0,1', '1,2', '1,8', '2,4', '2,7', '2,9']); // oito lugares sem ninguém: são os que andam
+      for (const [f, n, y, z] of [[0, 10, 0, 1.85], [1, 11, .42, 1.2], [2, 10, .84, .5]]) for (let k = 0; k < n; k++) F.turma.push({ x:cx + (k - (n - 1)/2)*.62 + R(-.03, .03), y, z:z0 + z + R(-.03, .03), f, k, tipo:f === 1 && k === 5 ? 'voce' : f === 2 && k === 2 ? 'joao' : vago.has(f + ',' + k) ? 'vago' : 'aluno', v:rng.int(0, 999) });
+      put('tenis', cx - 2.5*.62, z0 + .5, .2, { room:r.k, y:.84, solid:false, on:true });
+      put('maquina', cx, z0 + 6.6, PI, { room:r.k }); put('metal_stool_01', cx + 1.3, z0 + 6.9, .4, { room:r.k, spot:{} });
+      put('painted_wooden_bench', r.box.x0 + 1, z0 + 4, PI/2, { room:r.k, spot:{ y:.655 } }); put('painted_wooden_bench', r.box.x1 - 1, z0 + 4, -PI/2, { room:r.k, spot:{ y:.655 } });
+      // tudo que estava no ar às 10h15 continua no ar
+      F.soltos = [{ tipo:'football', x:cx - 4.6, y:2.35, z:z0 + 5.2, r:[.4, 1, .2] }]; for (let k = 0; k < 46; k++) F.soltos.push({ tipo:'folha', x:R(r.box.x0 + .5, r.box.x1 - .5), y:R(.15, 4.4), z:R(z0 + 2.6, r.box.z1 - .3), r:[R(0, 6.28), R(0, 6.28), R(0, 6.28)] });
     },
     bathroom(r){
       const big = r.box.x1 - r.box.x0 >= 5, L = r.box.x1 - r.box.x0, D = r.box.z1 - r.box.z0;
@@ -239,11 +257,11 @@ export function furnish(F, put, rng, keep){
   const dv = F.def.device;
   if (dv){
     const r = F.byKey[dv.room]; let p;
-    if (dv.kind === 'fusebox') p = hang(r, dv.side, dv.at, 'fusebox');
+    if (dv.kind === 'fusebox' || dv.kind === 'moldura') p = hang(r, dv.side, dv.at, dv.kind);
     else if (dv.kind === 'keypad') p = wall(r, dv.side, dv.at, 'keypad');
     else p = put(dv.kind, dv.x, dv.y, (dv.rot || 0)*PI/180, { room:r.k, force:true });
     const f = [Math.sin(p.rot), Math.cos(p.rot)];
-    F.device = { ...dv, x:p.x, z:p.z, y:dv.kind === 'fusebox' ? 1.4 : 1.05, rot:p.rot, prop:p };
+    F.device = { ...dv, x:p.x, z:p.z, y:dv.kind === 'fusebox' ? 1.4 : dv.kind === 'moldura' ? 1.55 : 1.05, rot:p.rot, prop:p };
     keep.push({ x0:p.x + f[0]*.9 - .5, x1:p.x + f[0]*.9 + .5, z0:p.z + f[1]*.9 - .5, z1:p.z + f[1]*.9 + .5 });
   }
   if (F.def.seal) keep.push({ x0:F.def.seal[0] - 2, x1:F.def.seal[0] + 2, z0:F.def.seal[1] - 4, z1:F.def.seal[1] + 1.2 });
@@ -253,11 +271,14 @@ export function furnish(F, put, rng, keep){
 
   // corredores: armários, bebedouros, murais e retratos de turma, andar por andar
   function corredores(){
-    const r = F.byKey.C, L = (x, z, side, n) => { for (let k = 0; k < n; k++){ const h = side === 'N' || side === 'S', px = h ? x + k*.92 : side === 'W' ? x + .37 : x - .37, pz = h ? (side === 'N' ? z + .37 : z - .37) : z + k*.92, p = put('locker', px, pz, FACING[side], { room:r.k, tint:k % 3 }); if (p) F.lockers.push({ ...pick(p), room:r.k }); } };
-    const H = (x, z, side, m, y, o = {}) => { const g = T2 + .003; return put(m, side === 'W' ? x + g : side === 'E' ? x - g : x, side === 'N' ? z + g : side === 'S' ? z - g : z, FACING[side], { room:r.k, solid:false, y, ...o }); };
+    const r = F.byKey.C, L = (x, z, side, n) => { for (let k = 0; k < n; k++){ const h = side === 'N' || side === 'S', px = mx(h ? x + k*.92 : side === 'W' ? x + .37 : x - .37), pz = h ? (side === 'N' ? z + .37 : z - .37) : z + k*.92, p = put('locker', px, pz, FACING[lado(side)], { room:r.k, tint:k % 3 }); if (p) F.lockers.push({ ...pick(p), room:r.k }); } };
+    const H = (x, z, side, m, y, o = {}) => { const g = T2 + .003; return put(m, mx(side === 'W' ? x + g : side === 'E' ? x - g : x), side === 'N' ? z + g : side === 'S' ? z - g : z, FACING[lado(side)], { room:r.k, solid:false, y, ...o }); };
     const D = (x, z, side, w, h, y, kind, data) => { const g = T2 + .004; F.decals.push({ x:side === 'W' ? x + g : side === 'E' ? x - g : x, z:side === 'N' ? z + g : side === 'S' ? z - g : z, y, rot:FACING[side], w, h, kind, data, room:r.k, side }); };
     const ph = () => ({ data:{ n:rng.int(0, 7) }, tiltZ:R(-.03, .03) });
-    if (F.id === 'terreo'){
+    if (F.id === 'foto'){ const o = { room:r.k };
+      L(14.8, 7, 'N', 3); L(20.6, 7, 'N', 2); L(13, 21, 'S', 2); L(8, 12, 'W', 3); L(28, 18, 'E', 2); L(26.4, 21, 'S', 1); put('fountain', mx(12.2), 7.3, 0, o); put('painted_wooden_bench', mx(22.6), 20.66, PI, { ...o, spot:{ y:.655 } }); put('painted_wooden_bench', mx(8.36), 16, -PI/2, { ...o, spot:{ y:.655 } });
+      H(17.8, 7, 'N', 'cork', 0, { data:{ n:1 } }); for (const [x, z, s] of [[24.6, 7, 'N'], [8, 15, 'W'], [28, 12.2, 'E'], [28, 13.6, 'E']]) H(x, z, s, 'photo', 1.75, ph()); H(13.4, 21, 'S', 'wall_clock', 2.5);
+    } else if (F.id === 'terreo'){
       L(14.8, 7, 'N', 3); L(20.6, 7, 'N', 2); L(13, 21, 'S', 2); L(8, 12, 'W', 3); L(28, 18, 'E', 2); L(26.4, 21, 'S', 1);
       put('fountain', 12.2, 7.3, 0, { room:r.k }); put('painted_wooden_bench', 22.6, 20.66, PI, { room:r.k, spot:{ y:.655 } }); put('painted_wooden_bench', 8.36, 16, PI/2, { room:r.k, spot:{ y:.655 } });
       H(17.8, 7, 'N', 'cork', 0, { data:{ n:1 } }); H(24.6, 7, 'N', 'photo', 1.75, ph()); H(8, 15, 'W', 'photo', 1.75, ph()); H(28, 12.2, 'E', 'photo', 1.75, ph()); H(28, 13.6, 'E', 'photo', 1.75, ph()); H(13.4, 21, 'S', 'wall_clock', 2.5);

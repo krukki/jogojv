@@ -29,6 +29,7 @@ const P = {
     x.fillStyle = '#e8e2cf'; x.fillRect(0, 322, 512, 32); x.fillStyle = '#2b2620'; x.font = `17px ${TYPE}`; x.textAlign = 'center'; x.fillText('Colégio Santa Otília   3º B   1998', 256, 344); x.restore();
     x.globalCompositeOperation = 'multiply'; x.fillStyle = '#e8d3a6'; x.fillRect(0, 0, 1024, 708); x.globalCompositeOperation = 'source-over'; stains(x, 1024, 708, r, 4, '230,220,190'); grain(x, 1024, 708, 24, r); return c;
   },
+  placa(){ const [c, x] = cv(512, 58); x.fillStyle = '#b8924a'; x.fillRect(0, 0, 512, 58); x.fillStyle = '#2a1c0c'; x.font = `30px ${TYPE}`; x.textAlign = 'center'; x.fillText('3º B   12 de novembro de 1998', 256, 40); return c; },
   photo(n){
     const [c, x] = cv(512, 354), r = makeRng(500 + n*31), g = x.createLinearGradient(0, 0, 0, 354); g.addColorStop(0, '#8b877c'); g.addColorStop(.55, '#6a675e'); g.addColorStop(1, '#3a382f'); x.fillStyle = g; x.fillRect(0, 0, 512, 354);
     x.fillStyle = 'rgba(30,29,25,.6)'; for (let i = 0; i < 5; i++) x.fillRect(30 + i*98, 20, 62, 92); x.fillStyle = 'rgba(160,156,142,.35)'; for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) x.fillRect(35 + i*98 + j*19, 25, 15, 82);

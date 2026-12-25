@@ -6,12 +6,14 @@ import { MeshoptDecoder } from '../../vendor/three/addons/libs/meshopt_decoder.m
 import { T2, WALL, DOOR_H } from '../plan.js';
 import { layoutCharts, chartUV, probeDims } from '../lightmap.js';
 import { buildProp, propKey, isProp } from './props.js';
-import { wallMaterial, floorMaterial, ceilMaterial, plainStruct, propMaterial, picMaterial, puddleMaterial, glbMaterial, lampMaterial, glassMaterial, SN, LN, VIS_W } from './materials.js';
+import { wallMaterial, brancoMaterial, floorMaterial, ceilMaterial, plainStruct, propMaterial, picMaterial, puddleMaterial, glbMaterial, lampMaterial, glassMaterial, SN, LN, VIS_W } from './materials.js';
 import { picture } from './pictures.js';
 import { loadImage } from './textures.js';
 import { hashStr, clamp } from '../util.js';
+import { Turma } from './turma.js';
 
 const V3 = THREE.Vector3, M4 = THREE.Matrix4, UP = new V3(0, 1, 0);
+export const SOL = [.42, .78, .46]; // de onde vem o sol da fotografia (igual em tools/bake/bake.cpp)
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const glbCache = new Map();
 export async function loadModel(name, texMax){
@@ -32,7 +34,7 @@ export class WorldView {
     const { F, G } = this, { LU, lib } = G;
     await this.loadLight(); onStep(.15);
     this.mats = {}; this.structure(); onStep(.25);
-    this.fittings(); await this.furniture(p => onStep(.25 + p*.45)); this.decals(); this.windows(); this.lamps(); this.pipes(); this.wallIndex();
+    this.fittings(); await this.furniture(p => onStep(.25 + p*.45)); this.decals(); this.windows(); this.lamps(); this.pipes(); this.wallIndex(); if (F.turma){ this.gente = new Turma(this); await this.gente.build(); }
     await lib.ready(); onStep(.8);
   }
   track(o){ this.dispose_.push(o); return o; }
@@ -53,7 +55,7 @@ export class WorldView {
   structure(){
     const { F, G } = this, { LU, lib } = G, L = layoutCharts(F.quads), by = new Map(), lin = c => new THREE.Color().setRGB(...c, THREE.SRGBColorSpace);
     F.quads.forEach((q, i) => {
-      const r = F.byKey[q.room], m = q.kind === 'wall' ? 'wall:' + r.wall : q.kind === 'floor' ? 'floor:' + r.floor : q.kind === 'ceil' ? 'ceil:' + (r.wall === 'concrete' || r.wall === 'brick' ? 'cement' : 'forro') : 'jamb', k = q.room + '|' + m;
+      const r = F.byKey[q.room], m = q.kind === 'wall' ? 'wall:' + r.wall : q.kind === 'floor' ? 'floor:' + r.floor : q.kind === 'ceil' ? 'ceil:' + (r.wall === 'branco' ? 'branco' : r.wall === 'concrete' || r.wall === 'brick' ? 'cement' : 'forro') : 'jamb', k = q.room + '|' + m;
       if (!by.has(k)) by.set(k, { room:q.room, m, pos:[], nor:[], uv:[], lm:[], t:[], lo:[], hi:[], idx:[] });
       const b = by.get(k), n0 = b.pos.length/3, c = L.charts[i], lo = lin(r.low), hi = lin(r.high), sd = (hashStr(q.room + F.id) % 97)/97, H = r.h, nx = q.kind === 'floor' || q.kind === 'ceil' ? Math.max(1, Math.ceil(q.w/4)) : Math.max(1, Math.ceil(q.w/3));
       for (let b2 = 0; b2 <= 1; b2++) for (let a = 0; a <= nx; a++){ const s = a/nx, t = b2, p = [0, 1, 2].map(j => q.o[j] + q.u[j]*q.w*s + q.v[j]*q.h*t); b.pos.push(...p); b.nor.push(...q.n);
@@ -64,10 +66,13 @@ export class WorldView {
     });
     for (const b of by.values()){
       const g = this.track(new THREE.BufferGeometry()), at = (n, a, s) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); at('position', b.pos, 3); at('normal', b.nor, 3); at('uv', b.uv, 2); at('aLM', b.lm, 2); at('aT', b.t, 3); at('aLow', b.lo, 4); at('aHigh', b.hi, 4); g.setIndex(b.idx);
-      const [kind, n] = b.m.split(':'), mat = this.mat(b.m, () => kind === 'wall' ? wallMaterial(LU, lib, n) : kind === 'floor' ? floorMaterial(LU, lib, n) : kind === 'ceil' ? ceilMaterial(LU, lib, n) : plainStruct(LU));
+      const [kind, n] = b.m.split(':'), mat = this.mat(n === 'branco' ? n : b.m, () => n === 'branco' ? brancoMaterial(LU) : kind === 'wall' ? wallMaterial(LU, lib, n) : kind === 'floor' ? floorMaterial(LU, lib, n) : kind === 'ceil' ? ceilMaterial(LU, lib, n) : plainStruct(LU));
       const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.castShadow = kind === 'wall' || kind === 'jamb'; mesh.userData.kind = kind; this.scene.add(mesh); this.roomMeshes.get(b.room).push(mesh);
     }
   }
+  // malha solta num lugar fixo: some junto com a sala
+  fixed(geo, mat, room, box, o = {}){ const n = geo.attributes.position.count, a = new Float32Array(n*4); for (let i = 0; i < n; i++) a.set(box, i*4); geo.setAttribute('aBox', new THREE.BufferAttribute(a, 4)); const m = new THREE.Mesh(this.track(geo), mat); m.castShadow = o.shadow !== false; m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m); this.roomMeshes.get(room).push(m); return m; }
+  glb(m){ return glbMaterial(this.G.LU, m); }
   propMat(mat, defs){ const { LU, lib } = this.G;
     if (mat.startsWith('pic:')) return this.mat(mat + JSON.stringify(defs || 0), () => { const id = mat.slice(4), pr = id.startsWith('photo') || id.startsWith('portrait') || id.startsWith('print'); return picMaterial(LU, picture(id), { rough:pr ? .22 : id.startsWith('board') ? .7 : .8, defs }); });
     if (mat.startsWith('mirror:')) return this.mat('mirror', () => this.G.mirrorMaterial());
@@ -131,13 +136,13 @@ export class WorldView {
     // feixes de luar com poeira: prisma inclinado saindo de cada janela que pega a lua
     const pos = [], a = [], idx = [], add = (dir, k0) => { for (const s of shafts){ const { w } = s, n = w.axis === 'z' ? [0, w.side] : [w.side, 0], into = -(dir[0]*n[0] + dir[2]*n[1]); if (into < .2) continue;
         const L = Math.min(6.5, s.w.y1/dir[1]), slices = 5; for (let k = 0; k < slices; k++){ const y = w.y0 + s.H*(k + .5)/slices, base = pos.length/3, q = (u, t) => { const p = [w.axis === 'z' ? u : w.line, y, w.axis === 'z' ? w.line : u]; return [p[0] - dir[0]*t, p[1] - dir[1]*t, p[2] - dir[2]*t]; }; const len = Math.min(L, y/dir[1]); pos.push(...q(w.u0, 0), ...q(w.u1, 0), ...q(w.u0, len), ...q(w.u1, len)); a.push(0, 0, k0, 1, 0, k0, 0, 1, k0, 1, 1, k0); idx.push(base, base + 1, base + 3, base, base + 3, base + 2); } } };
-    const nrm = v => { const l = Math.hypot(...v); return v.map(x => x/l); }; if (F.def.moon && G.q.shafts){ add(nrm([-.46, .62, -.64]), 1); add(nrm([.52, .6, .61]), .42); }
+    const nrm = v => { const l = Math.hypot(...v); return v.map(x => x/l); }; if (F.def.moon && G.q.shafts){ add(nrm([-.46, .62, -.64]), 1); add(nrm([.52, .6, .61]), .42); } if (F.def.day && G.q.shafts) add(nrm(SOL), 1.6);
     if (pos.length){ const g = this.track(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(a, 3)); g.setIndex(idx);
       const m = this.track(new THREE.ShaderMaterial({ transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide, uniforms:{ uC:{ value:G.LU.uG.value[0] }, tNoise:G.LU.tNoise, uTime:G.LU.uTime }, vertexShader:'attribute vec3 aS; varying vec3 vS; varying vec3 vW; void main(){ vS = aS; vW = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }', fragmentShader:'varying vec3 vS; varying vec3 vW; uniform vec3 uC; uniform sampler2D tNoise; uniform float uTime; void main(){ float d = texture2D(tNoise, vW.xz*.18 + vec2(uTime*.006, vW.y*.2)).r*.8 + texture2D(tNoise, vW.xy*.5 - uTime*.01).g*.4; float e = smoothstep(0., .18, vS.x)*smoothstep(1., .82, vS.x)*pow(1. - vS.y, 1.3); float bars = .75 + .25*step(.12, fract(vS.x*4.)); float n = smoothstep(.3, 1.6, distance(cameraPosition, vW)); gl_FragColor = vec4(uC*vS.z*e*d*bars*n*.030, 1.); }' })); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 5; this.scene.add(mesh); this.shafts = mesh; }
   }
   lamps(){
     const { F, G } = this, by = new Map(), GI = l => l.group === '-' ? 5 : (l.group === 'E' ? 1 : 2) + (l.flick ? 2 : 0); this.uEm = { value:Array.from({ length:6 }, () => new V3()) };
-    for (const l of F.lamps){ const drop = l.kind === 'candle' ? 0 : +(l.h - l.y).toFixed(2), o = l.kind === 'tube' ? {} : { drop:Math.max(0, drop - (l.kind === 'safe' ? .08 : 0)) }, k = propKey(l.kind, o); if (!by.has(k)) by.set(k, { l, o, list:[] }); const m = new M4().makeRotationY(l.kind === 'tube' && l.along === 'z' ? Math.PI/2 : 0).setPosition(l.x, l.kind === 'tube' ? l.h : l.y, l.z); by.get(k).list.push({ m, room:l.room, box:this.rectOf(l.room, l.x, l.z), lamp:GI(l) }); l.g = GI(l); }
+    for (const l of F.lamps){ if (l.kind === 'luz'){ l.g = 5; continue; } const drop = l.kind === 'candle' ? 0 : +(l.h - l.y).toFixed(2), o = l.kind === 'tube' ? {} : { drop:Math.max(0, drop - (l.kind === 'safe' ? .08 : 0)) }, k = propKey(l.kind, o); if (!by.has(k)) by.set(k, { l, o, list:[] }); const m = new M4().makeRotationY(l.kind === 'tube' && l.along === 'z' ? Math.PI/2 : 0).setPosition(l.x, l.kind === 'tube' ? l.h : l.y, l.z); by.get(k).list.push({ m, room:l.room, box:this.rectOf(l.room, l.x, l.z), lamp:GI(l) }); l.g = GI(l); }
     for (const { l, o, list } of by.values()) for (const part of buildProp(l.kind, o)) this.batch(part.geo, part.mat === 'lamp' ? this.mat('lamp', () => lampMaterial(G.LU, this.uEm)) : this.propMat(part.mat), list, { shadow:false, lamp:part.mat === 'lamp' });
   }
   pipes(){ const { F } = this; if (!F.pipes.length) return; const gs = []; for (const p of F.pipes){ const a = new V3(...p.a), b = new V3(...p.b), len = a.distanceTo(b), g = new THREE.CylinderGeometry(p.r, p.r, len, 12, Math.max(1, Math.round(len/2))).toNonIndexed(); const col = new Float32Array(g.attributes.position.count*3).fill(.32), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i)*p.r*6.28, uv.getY(i)*len); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.applyMatrix4(new M4().compose(a.clone().add(b).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(UP, b.clone().sub(a).normalize()), new V3(1, 1, 1))); gs.push(g);

@@ -35,6 +35,12 @@ export const NOTES = {
     { id:'l4', w:'joao', r:['M', 'T'], title:'Verso de uma foto rasgada', text:'mano se tu achou isso aqui presta atenção\n\neu não quero te pegar. quer dizer quero. mas é pra te levar de volta pra porta, longe dele\n\nminha luz ele não enxerga. cola em mim quando o passarinho cantar\n\ndesculpa o susto, eu tô plano' },
     { id:'l5', w:'dirceu', r:['U', 'W'], title:'Instrução de projeção', text:'A porta do subsolo é uma foto de porta.\n\nSó abre quando projetam os três slides do dia em que foi fechada. Um tá comigo, um tá com a professora, um tá com a santa.\n\nNão me pergunta como. Eu só varro.' },
   ],
+  foto:[
+    { id:'f1', w:'joao', r:['H'], fixed:true, title:'Verso, letra apressada', text:'não te assusta com o sol. é foto\n\naqui dentro é 10h15 desde 98. a turma tá aí. eles não tem raiva, só querem encostar em alguém que ainda tá quente\n\neles só andam quando ninguém olha\n\nentão olha' },
+    { id:'f2', w:'regina', r:['G', 'P'], title:'Diário de classe, 3º B', text:'Contei pela arquibancada: vinte e um no lugar. Oito andando pela escola. Um que se mexeu e saiu torto.\n\nTrinta.\n\nA trigésima primeira vaga é na fila do meio e ninguém se senta nela. Está cortada com tesoura.' },
+    { id:'f3', w:'anselmo', r:['S', 'D'], title:'Recibo do retratista', text:'12 de novembro de 1998. Uma turma, uma chapa, pagamento em prata.\n\nObservação: o que a objetiva não alcança não precisa existir. Economiza-se muito em paredes.' },
+    { id:'f4', w:'joao', r:['T', 'E', 'K'], title:'Guardanapo da cantina', text:'rasguei a foto da turma em três quando saí. achei que eles saíam junto. não saíram\n\ncada pedaço que tu junta eles acordam mais um pouco. sem querer eles vão pra cima de ti\n\nquando ficar escuro usa a lanterna. na luz eles param' },
+  ],
   subsolo:[
     { id:'s1', w:'anselmo', r:['W', 'D'], title:'Tabela de preços', text:'Retrato 3x4: um dia esquecido.\nRetrato de busto: um ano.\nRetrato de corpo inteiro, bem parado: tudo.\n\nTurmas: a combinar com a direção.' },
     { id:'s2', w:'regina', r:['A', 'N'], title:'Último diário', text:'Doze. Eu sou a décima segunda.\n\nDescobri o que estraga uma chapa: luz do dia. Eles chamam de “velar”. A imagem não morre, ela se solta.\n\nO estúdio dele tem uma claraboia, coberta de tábuas. Ele diz que é por causa da chuva.' },
@@ -44,7 +50,7 @@ export const NOTES = {
   ],
 };
 export const NOTE_TOTAL = Object.values(NOTES).reduce((n, l) => n + l.length, 0);
-export const TRUE_NEED = 12;
+export const TRUE_NEED = 14;
 
 export const WRITERS = { regina:{ name:'Regina Lobo', font:'Homemade Apple', ink:'#26386b', size:.74 }, dirceu:{ name:'Seu Dirceu', font:'Nothing You Could Do', ink:'#2a2622', size:.9 }, amparo:{ name:'Irmã Amparo', font:'Special Elite', ink:'#1f1b17', size:.8 }, anselmo:{ name:'Anselmo Prata', font:'Special Elite', ink:'#4a1d14', size:.8 }, joao:{ name:'João Vitão', font:'Reenie Beanie', ink:'#1f2a62', size:1.35 } };
 
@@ -53,6 +59,7 @@ export const JOAO_SAYS = {
   terreo:['volta pra porta', 'foi mal o susto', 'de novo?? sai do corredor', 'carreguei teu celular. de nada'],
   andar1:['quando cantar CORRE', 'não era pra ti parar', 'ele não vê minha luz', 'eu era rápido no recreio também'],
   ala:['ele tá na sala do lado', 'fica no vermelho', 'cola em mim, sem medo', 'já se olhou no espelho?'],
+  foto:['não tira o olho deles', 'anda de costas', 'eles eram gente boa'],
   subsolo:['falta pouco', 'não senta no banquinho', 'abre a janela', 'tamo junto até o fim'],
 };
 export const LAMBE_SAYS = ['Olha o passarinho.', 'Não se mexa.', 'Mais uma. Queixo para cima.', 'Ficou ótima.'];
@@ -62,9 +69,10 @@ export const GOALS = {
   terreo:s => s.flags.power ? 'Suba a escada, a grade abriu' : !s.inv.key.includes('deposito') && s.locked('Z') ? 'Ache a chave do depósito do zelador' : s.inv.fuse + s.placed.fuse < 3 ? `Junte os fusíveis: ${s.inv.fuse + s.placed.fuse} de 3` : 'Ponha os fusíveis no quadro de luz, no depósito',
   andar1:s => s.inv.key.includes('ala') || !s.locked('X') ? 'Atravesse para a ala antiga' : `Leia as lousas e abra o armário do laboratório`,
   ala:s => s.flags.projector ? 'Desça pela porta ao lado do palco' : s.inv.slide + s.placed.slide < 3 ? `Ache os slides: ${s.inv.slide + s.placed.slide} de 3` : 'Leve os slides à cabine de projeção',
+  foto:s => s.flags.mural ? 'Entre no recorte, no meio da arquibancada' : s.pedacos < 3 ? `Junte a foto da turma: ${s.pedacos} de 3 pedaços` : 'Ponha os pedaços na moldura, na coordenação',
   subsolo:s => s.flags.finale ? s.flags.empty ? 'Decida' : 'Corra em cada clarão' : s.flags.revealed ? 'Entre no estúdio' : ['dev', 'stop', 'fix'].reduce((n, k) => n + s.inv[k] + s.placed[k], 0) < 3 ? `Ache os químicos: ${['dev', 'stop', 'fix'].reduce((n, k) => n + s.inv[k] + s.placed[k], 0)} de 3` : 'Revele a chapa no laboratório fotográfico',
 };
-export const ITEM_NAMES = { key:'Chave', fuse:'Fusível', battery:'Bateria', bulb:'Lâmpada de flash', slide:'Slide', dev:'Revelador', stop:'Interruptor', fix:'Fixador', filter:'Filtro vermelho' };
+export const ITEM_NAMES = { key:'Chave', fuse:'Fusível', battery:'Bateria', bulb:'Lâmpada de flash', slide:'Slide', dev:'Revelador', stop:'Interruptor', fix:'Fixador', filter:'Filtro vermelho', pedaco:'Pedaço da foto' };
 export const KEY_NAMES = { deposito:'Chave do depósito', ala:'Chave da ala antiga' };
 
 export const ENDINGS = {
@@ -73,5 +81,6 @@ export const ENDINGS = {
   queimar:{ name:'Queimar', text:['Nitrato queima até debaixo d’água. As chapas estalam uma por uma, e em cada estalo alguém é esquecido pela última vez.', 'O Lambe-Lambe para no meio do estúdio com as pernas abertas, sem ninguém para fotografar.', 'Você sai. No bolso, um pedaço de papel do tamanho de uma mão, sem nada impresso.'], hint:'Havia mil novecentas e noventa e nove pessoas ali.' },
   velar:{ name:'Velar a chapa', text:['A última tábua cai. Entra uma manhã inteira pela claraboia.', 'Nas paredes, os rostos voltam primeiro. Depois os nomes. Alguém ri: era a piada, vinte e sete anos atrasada.', 'Celeste amarela devagar, com o pai do lado, e dessa vez ele deixa.', 'Na calçada, um garoto de moletom estica os braços como quem acordou de mau jeito. “Mano”, ele diz, “que fome.”'], hint:'' },
 };
+export const LOST_FOTO = ['Agora são vinte e dois no lugar.', 'Fila do meio. Queixo para cima.'];
 export const LOST = ['A terceira chapa ficou perfeita.', 'Você está bem nítido.'];
-export const TIPS = ['O passarinho canta uns dois segundos antes do clarão. Corra até ele acabar.', 'Quem corre sai borrado. Borrado não serve.', 'A lanterna acesa entrega você de longe.', 'Agachado, você quase não faz barulho.', 'Ele não abre portas: passa por baixo delas.', 'Vermelho é escuridão para a máquina.', 'Uma lâmpada de flash cega qualquer um dos dois.', 'Os armários escondem, se ninguém viu você entrar.', 'Ligue um rádio e vá para o outro lado. A valsa chama os dois.', 'O mapa se desenha sozinho. Risco vermelho é porta trancada.'];
+export const TIPS = ['O passarinho canta uns dois segundos antes do clarão. Corra até ele acabar.', 'Quem corre sai borrado. Borrado não serve.', 'A lanterna acesa entrega você de longe.', 'Agachado, você quase não faz barulho.', 'Ele não abre portas: passa por baixo delas.', 'Vermelho é escuridão para a máquina.', 'Uma lâmpada de flash cega qualquer um dos dois.', 'Os armários escondem, se ninguém viu você entrar.', 'Ligue um rádio e vá para o outro lado. A valsa chama os dois.', 'Quem está na foto só anda quando ninguém olha.', 'O mapa se desenha sozinho. Risco vermelho é porta trancada.'];
