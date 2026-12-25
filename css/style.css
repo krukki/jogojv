@@ -13,6 +13,7 @@ button{background:none;border:0;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:2px solid var(--l);outline-offset:4px}
 
 /* ---------- durante o jogo ---------- */
+#hud:has(~ #ui:not(:empty)),#touch:has(~ #ui:not(:empty)){visibility:hidden}
 #hud{position:absolute;inset:0;pointer-events:none;text-shadow:0 1px 3px #000,0 0 12px #000a}
 #goal{position:absolute;left:28px;top:24px;max-width:22em;font-size:15px;font-weight:500;font-stretch:88%;opacity:.0;transition:opacity .8s}
 #goal.on{opacity:.92}

@@ -32,7 +32,7 @@ const backPause = () => { G.ui = ''; openPause(); };
 function closeUI(){ U.close(); G.ui = ''; G.key = null; snd.suspend(false); I.reset(); I.lock(); G.uiAt = performance.now(); }
 function quit(){ snd.suspend(false); if (net.on) net.leave(); else saveRun(); toMenu(); }
 function toMenu(){ G.state = 'menu'; G.sim = null; hideGame(); snd.stopLoops(); menuScene().then(title); }
-function hideGame(){ $('hud').hidden = $('touch').hidden = $('slats').hidden = $('scare').hidden = true; I.unlock(); U.cardOff(); }
+function hideGame(){ $('hud').hidden = $('touch').hidden = $('slats').hidden = $('scare').hidden = true; I.unlock(); U.cardOff(); U.toastOff(); }
 
 /* ---------- começar ---------- */
 let mView = null;
@@ -138,7 +138,7 @@ function finish(v){
   if (G.over) return; G.over = v; const S = G.sim, r = G.run; r.stats.t += G.t; G.state = 'over'; G.ui = 'over'; I.reset(); I.unlock(); $('slats').hidden = true; snd.stopLoops(); r.kept = [...S.kept]; r.bulbs = G.me.bulbs; const out = async (ms, k = 'fade') => { const u = G.R.post.u; for (let i = 0; i <= 20; i++){ u[k].value = i/20; await wait(ms/20); } };
   if (r.mode){ net.over?.(v); out(900).then(() => roundEnd(v)); return; }
   if (v.r === 'subiu') out(700).then(() => { if (net.on){ if (net.host) net.start(r.floor + 1); else U.card('<p>Esperando os outros…</p>'); return; } r.floor++; r.tries = 0; startFloor({}); });
-  else if (v.r === 'revelado') out(1700).then(() => { r.tries = (r.tries || 0) + 1; hideGame(); if (net.on && !net.host){ U.result({ title:'Todos na foto', text:['O retratista completou a turma. Esperando o dono da sala tentar de novo.'], btns:[['sair', 'Sair']] }, leaveNet); return; } U.result({ title:net.on ? 'Todos na foto' : 'Ficou ótima', text:[net.on ? 'O retratista completou a turma.' : 'Três exposições, bem parado. Agora você tem uma moldura, um prego e uma parede no corredor.', TIPS[0]], btns:[['de', 'Tentar este andar de novo'], ['sair', net.on ? 'Sair da sala' : 'Ir para o menu']] }, k => k === 'de' ? (net.on ? net.start(r.floor) : (snd.init(), startFloor({}))) : net.on ? leaveNet() : (saveRun(), toMenu())); });
+  else if (v.r === 'revelado') out(1700).then(() => { r.tries = (r.tries || 0) + 1; hideGame(); if (net.on && !net.host){ U.result({ title:'Todos na foto', text:['O retratista completou a turma. Esperando o dono da sala tentar de novo.'], btns:[['sair', 'Sair']] }, leaveNet); return; } U.result({ title:net.on ? 'Todos na foto' : 'Ficou ótima', text:[net.on ? 'O retratista completou a turma.' : 'Três exposições, bem parado. Agora você tem uma moldura, um prego e uma parede no corredor.', TIPS[Math.floor(Math.random()*TIPS.length)]], btns:[['de', 'Tentar este andar de novo'], ['sair', net.on ? 'Sair da sala' : 'Ir para o menu']] }, k => k === 'de' ? (net.on ? net.start(r.floor) : (snd.init(), startFloor({}))) : net.on ? leaveNet() : (saveRun(), toMenu())); });
   else if (v.r === 'final') ending(v.final);
 }
 async function ending(k){

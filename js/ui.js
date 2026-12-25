@@ -28,6 +28,7 @@ export function hint(keys, t){ set('hint', keys ? keys + t : '', v => { if (v) $
 export function round(t){ set('round', t, () => $('round').textContent = t); }
 
 /* ---------- telas ---------- */
+export const toastOff = () => { clearTimeout(toastT); $('toast').className = ''; };
 export const close = () => { ui.innerHTML = ''; };
 function show(cls, html){ ui.innerHTML = `<section class="scr ${cls}">${html}</section>`; const e = ui.firstChild; return e; }
 const on = (e, sel, f, ev = 'click') => e.querySelectorAll(sel).forEach(b => b.addEventListener(ev, x => f(b, x)));
