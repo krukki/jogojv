@@ -1,0 +1,53 @@
+# João Vitão: Não se Mexa — redesign
+
+## Why
+The first game works but looks and plays like a maze demo. The owner asked for everything to be
+remade (story, map, HUD, textures, lighting), very realistic and polished. Only João Vitão and his
+photo stay.
+
+## Decided with the owner
+- Completely new story and setting. João Vitão stays, and his photo is used unaltered.
+- A hand-designed, furnished school instead of a random maze. Keys and pages move each run.
+- Online is at my discretion. Voices and effects may use the free ElevenLabs credits only.
+
+## The idea
+The PNG is a photograph, so the game is about photographs. In the closed Colégio Santa Otília
+(patron saint of eyesight), anyone who is photographed is slowly forgotten by the world and kept
+in the picture. João Vitão is *literally* a photo that got loose: he was photographed moving.
+
+| Rule of the world | How it plays |
+|---|---|
+| Who stands still gets fixed in the plate | When O Lambe-Lambe fires, run. Standing still is what loses. |
+| Old plates are blind to red | Red light hides you from O Lambe-Lambe |
+| João carries the darkroom's red lamp | He looks like the threat; he is the shelter |
+| You were photographed as you walked in | The phone clock never moves; mirrors do not show you |
+
+**O Lambe-Lambe** (Brazil's street photographers with a tripod and a black cloth) is the second
+hunter: a box camera on three wooden legs. A mechanical bird sings before he shoots.
+**João Vitão** chases you too. If he catches you, you wake at the entrance with a charged phone.
+
+Four floors: Térreo, Primeiro Andar, Ala Antiga (library, auditorium), Subsolo (darkroom, studio).
+Each has its own task (fuses, lab code, slides, developing the plate). Four endings.
+
+## Approaches considered
+1. **Rework the current files.** Quickest, but the tile maze and the 3,300-line page block a real school.
+2. **WebGPU renderer.** Newer, but still slower and patchier on phones than WebGL in 2026.
+3. **New modules on Three.js/WebGL 2, light baked offline (chosen).** Baked bounce light gives most of
+   the realism at almost no cost per frame, so phones can run it. One shadowed flashlight is live.
+
+## Shape
+- Static site, no build step for players, works on GitHub Pages. Three.js is vendored (no CDN).
+- Floors are ASCII plans, 1 character = 1 m². `js/plan.js` turns them into walls, doors, colliders, nav.
+- `tools/bake` (C++ path tracer) writes one lightmap per floor. Its R, G and B channels are three light
+  groups (moon, always-on lamps, mains power), so lightning and restored power need no extra textures.
+- Logic modules do not import the renderer, so they are tested in Node.
+- Online keeps the host-authoritative MQTT model. Co-op plays the story. Versus and infection become
+  rounds on one chosen floor.
+- Quality adapts to the frame rate.
+
+## Not goals
+Gore. Changing João Vitão's face or photo. Accounts or servers.
+
+## Must hold
+Every key placement is solvable on every seed. A lost WebGL feature degrades instead of failing.
+The photographed person is the sympathetic one.
