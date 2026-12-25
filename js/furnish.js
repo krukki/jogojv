@@ -101,7 +101,7 @@ export function furnish(F, put, rng, keep){
     storage(r){
       const L = r.box.x1 - r.box.x0, D = r.box.z1 - r.box.z0;
       for (let k = 0; k < 3; k++){ shelf(r, 'W', 1 + k*1.25); shelf(r, 'E', 1 + k*1.25); }
-      for (let k = 0; k < 6; k++){ const p = free(r, R(.8, L - .8), R(.8, D - 1), 'cardboard_box_01', R(0, 6)); if (p && rng() < .5) on(p, 'cardboard_box_01', 0, 0, { rot:R(0, 1) }); if (p && k % 2) spot(p); }
+      for (let k = 0; k < (L > 6 ? 6 : 2); k++){ const p = free(r, R(.8, L - .8), R(.8, D - 1), 'cardboard_box_01', R(0, 6)); if (p && rng() < .5) on(p, 'cardboard_box_01', 0, 0, { rot:R(0, 1) }); if (p && k % 2) spot(p); }
       wall(r, 'S', L - 1, 'ladder_sectioned_01', { tiltX:-.12 }); free(r, L/2, D - 1.6, 'plastic_jerrycan', 1); lockers(r, 'S', .8, 1); leaks(r);
       const t = wall(r, 'S', L/2, 'wooden_crate_01'); spot(t); if (L > 6){ free(r, L/2, D/2 - .6, 'wooden_bookshelf_worn', 0); free(r, L/2, D/2 + 1.2, 'painted_wooden_cabinet', PI, { spot:{} }); }
     },

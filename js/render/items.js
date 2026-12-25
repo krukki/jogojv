@@ -1,0 +1,42 @@
+/* Coisas que mudam durante a partida: o que se pega, o que se encaixa nos aparelhos e a claraboia do estúdio. */
+import * as THREE from 'three';
+import { Kit } from './props.js';
+const PI = Math.PI, V3 = THREE.Vector3, M4 = THREE.Matrix4;
+const bottle = (k, c) => { k.lathe([[0, 0], [.038, 0], [.04, .01], [.04, .105], [.034, .125], [.016, .14], [.016, .165]], 0, 0, 0, 'ceramic', c, 20); k.cyl(.019, .019, .026, 0, .16, 0, 'black', 0x181818, undefined, 14); k.pic(.05, .055, 0, .06, .0412, 'pic:label:0'); };
+const SHAPE = {
+  key(k){ k.add(new THREE.TorusGeometry(.021, .0045, 8, 20), 'brass', 0xd8a850, new M4().makeRotationX(PI/2).setPosition(0, .006, 0)); k.box(.007, .006, .07, 0, .003, .055, 'brass', 0xd8a850, undefined, .001); for (const z of [.068, .082]) k.box(.018, .005, .006, .010, .003, z, 'brass', 0xd8a850, undefined, .001); k.box(.05, .004, .034, .034, .001, -.034, 'plain', 0xc8483a, [0, .5, 0], .002); },
+  fuse(k){ const r = [0, 0, PI/2]; k.cyl(.019, .019, .075, 0, -.018, 0, 'ceramic', 0xe4dcc6, r, 18); for (const x of [-.045, .045]){ k.cyl(.022, .022, .026, x, .006, 0, 'brass', 0xc89a4c, r, 18); k.box(.03, .003, .014, x*1.65, .018, 0, 'brass', 0xb08a44, undefined, .001); } k.box(.03, .001, .02, 0, .0385, 0, 'plain', 0x8a2018, undefined, 0); },
+  battery(k){ k.box(.068, .02, .118, 0, 0, 0, 'plain', 0xd9d6cc, undefined, .008); for (let i = 0; i < 4; i++) k.box(.008, .003, .02, -.018 + i*.012, .0195, -.03, 'lamp2', i < 3 ? 0x66ff88 : 0x20301f, undefined, 0); k.tube([[0, .01, .06], [.03, .006, .10], [.07, .005, .08], [.06, .005, .02]], .003, 'plain', 0xe8e6de, 16, 6); },
+  bulb(k){ k.sphere(.026, 0, .05, 0, 'glassbulb', 0xcfe4ff, 1.1, 16); k.cyl(.011, .012, .024, 0, 0, 0, 'brass', 0xc89a4c, undefined, 14); k.cyl(.05, .035, .01, 0, .012, 0, 'steel', 0xb8b8b4, undefined, 20); },
+  slide(k){ k.box(.06, .004, .06, 0, 0, 0, 'plain', 0xe8e2d0, undefined, .001); k.box(.038, .0046, .026, 0, .0002, 0, 'steel', 0x6a3a20, undefined, 0); },
+  dev(k){ bottle(k, 0x5a3416); }, stop(k){ bottle(k, 0xb08020); }, fix(k){ bottle(k, 0x2c4a5a); },
+  note(k){ k.box(.15, .0016, .21, 0, 0, 0, 'plain', 0xd8ccb0, [0, 0, 0], 0); k.pic(.148, .208, 0, .0022, 0, 'pic:paper:1', [-PI/2, 0, 0]); },
+  filter(k){ k.box(.08, .003, .08, 0, 0, 0, 'plain', 0xb01810, undefined, .001); },
+};
+const CAP = 26;
+export class ItemsView {
+  constructor(world){
+    this.w = world; this.kinds = new Map(); const dummy = Array.from({ length:CAP }, () => ({ m:new M4(), room:'', box:[0, 0, 1, 1], hide:true }));
+    for (const [type, f] of Object.entries(SHAPE)){ const k = new Kit(); f(k); const list = [], bs = k.done().map(p => { const mat = p.mat === 'lamp2' || p.mat === 'glassbulb' ? this.glow(p.mat) : world.propMat(p.mat); const b = world.batch(p.geo, mat, dummy, { shadow:type !== 'note' }); b.list = list; return b; }); this.kinds.set(type, { list, bs }); }
+    // brilho discreto: ajuda a achar as coisas sem apontar para elas
+    const g = new THREE.BufferGeometry(); this.pos = new Float32Array(64*3); this.pa = new THREE.BufferAttribute(this.pos, 3); this.pa.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', this.pa); this.u = { t:{ value:0 }, s:{ value:1 } };
+    this.pts = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms:this.u, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, vertexShader:'uniform float t, s; varying float a; void main(){ vec4 p = viewMatrix*vec4(position, 1.); float d = -p.z; a = smoothstep(7.5, 3.5, d)*smoothstep(.5, 1.1, d)*pow(max(0., sin(t*1.7 + position.x*3. + position.z*5.)), 14.); p.z += .06; gl_Position = projectionMatrix*p; gl_PointSize = s*.12/max(.3, d); }', fragmentShader:'varying float a; void main(){ vec2 p = gl_PointCoord - .5; float r = length(p); float k = exp(-r*r*90.) + .5*exp(-abs(p.x)*60.)*exp(-abs(p.y)*9.) + .5*exp(-abs(p.y)*60.)*exp(-abs(p.x)*9.); gl_FragColor = vec4(vec3(1., .93, .78)*k*a*1.4*smoothstep(.5, .3, r), 1.); }' })); this.pts.frustumCulled = false; this.pts.renderOrder = 7; world.scene.add(this.pts); world.track(g); world.track(this.pts.material);
+    this.extra = new THREE.Group(); world.scene.add(this.extra); this.state = {};
+  }
+  glow(n){ return this.w.mat('it:' + n, () => { const m = new THREE.MeshBasicMaterial({ vertexColors:true }); m.color.setScalar(n === 'lamp2' ? .35 : .22); return m; }); }
+  sync(items, placed = {}, dev){
+    for (const k of this.kinds.values()) k.list.length = 0; let n = 0; const w = this.w;
+    const put = (type, x, y, z, rot, room, s = 1, tilt = 0) => { const K = this.kinds.get(type); if (!K || K.list.length >= CAP) return; K.list.push({ m:new M4().compose(new V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, rot, 0, 'YXZ')), new V3(s, s, s)), room, box:w.rectOf(room, x, z) }); };
+    for (const it of items){ const r = w.F.roomOf(it.x, it.z)?.k || it.room; put(it.type, it.x, it.y + .004, it.z, it.rot, r, it.type === 'note' ? 1 : 1.35); if (n < 64){ this.pos.set([it.x, it.y + .06, it.z], n*3); n++; } }
+    this.pts.geometry.setDrawRange(0, n); this.pa.needsUpdate = true;
+    if (dev){ const fx = Math.sin(dev.rot), fz = Math.cos(dev.rot), rx = Math.cos(dev.rot), rz = -Math.sin(dev.rot); const at = (a, b) => [dev.x + rx*a + fx*b, dev.z + rz*a + fz*b]; if (dev.id === 'power') for (let i = 0; i < (placed.fuse || 0); i++){ const [x, z] = at(-.15 + i*.15, .15); put('fuse', x, 1.475, z, dev.rot, dev.room, 1.25, PI/2); } if (dev.id === 'projector') for (let i = 0; i < (placed.slide || 0); i++){ const a = i*2.1, [x, z] = at(Math.cos(a)*.105, -.03 + Math.sin(a)*.105); put('slide', x, 1.225, z, a, dev.room, 1, PI/2); } if (dev.id === 'revealed') ['dev', 'stop', 'fix'].forEach((t, i) => { if (placed[t]){ const [x, z] = at(-.82 + i*.82 + .3, -.28); put(t, x, .83, z, dev.rot, dev.room, 1.35); } }); }
+    for (const k of this.kinds.values()) for (const b of k.bs) w.pack(b);
+  }
+  // o facho do projetor e a foto da porta na tela
+  projector(on){ if (!on || this.state.proj) return; this.state.proj = 1; const F = this.w.F, d = F.device, s = F.props.find(p => p.model === 'screenwall'); const c = document.createElement('canvas'); c.width = 512; c.height = 278; const x = c.getContext('2d'); x.fillStyle = '#b8a888'; x.fillRect(0, 0, 512, 278); x.fillStyle = '#3a3026'; x.fillRect(176, 26, 160, 252); x.fillStyle = '#12100e'; x.fillRect(190, 38, 132, 240); const g = x.createRadialGradient(256, 170, 10, 256, 170, 150); g.addColorStop(0, 'rgba(255,240,205,.95)'); g.addColorStop(1, 'rgba(255,240,205,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(236, 38); x.lineTo(322, 38); x.lineTo(322, 278); x.lineTo(236, 278); x.fill(); x.fillStyle = 'rgba(40,30,20,.4)'; for (let i = 0; i < 60; i++) x.fillRect(Math.random()*512, 0, 1, 278);
+    const t = this.w.track(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; if (s){ const m = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.4), new THREE.MeshBasicMaterial({ map:t })); m.material.color.setScalar(1.1); m.position.set(s.x + Math.sin(s.rot)*.05, s.y + 2.25, s.z + Math.cos(s.rot)*.05); m.rotation.y = s.rot; this.extra.add(m); } }
+  // estúdio: tábuas na claraboia, com a manhã nas frestas, e a corda
+  studio(level){ if (!this.w.F.def.seal) return; if (!this.sky){ const G = this.sky = new THREE.Group(), h = this.w.F.byKey.X.h, k = new Kit(); for (let i = 0; i < 7; i++) k.box(.3, .035, 2.7, -1.0 + i*.335, -.05, 0, 'oldwood', [0x7a5c40, 0x6a4c34, 0x8a6a48][i % 3], [0, (i % 3 - 1)*.02, 0], .004); k.box(2.6, .05, .16, 0, -.1, .8, 'oldwood', 0x5a4030); k.box(2.6, .05, .16, 0, -.1, -.8, 'oldwood', 0x5a4030); k.tube([[0, -.1, .8], [.02, -1.2, .82], [0, -h + 1.45, .8]], .012, 'cloth', 0xb8a47c, 20, 7); k.sphere(.035, 0, -h + 1.42, .8, 'cloth', 0xb8a47c, 1, 10); const box = this.w.rectOf('X', 22.6, 26.6); this.planks = new THREE.Group(); for (const p of k.done()){ const g = p.geo, n = g.attributes.position.count, a = new Float32Array(n*4); for (let i = 0; i < n; i++) a.set(box, i*4); g.setAttribute('aBox', new THREE.BufferAttribute(a, 4)); this.planks.add(new THREE.Mesh(g, this.w.propMat(p.mat))); } this.lightM = new THREE.MeshBasicMaterial({ color:0xffe9c0 }); const l = new THREE.Mesh(new THREE.PlaneGeometry(2.36, 2.62), this.lightM); l.rotation.x = PI/2; l.position.y = -.012; G.add(this.planks, l); G.position.set(22.6, h, 26.6); this.extra.add(G); }
+    this.lightM.color.setRGB(1*level, .86*level, .62*level); this.planks.visible = level < 5; }
+  frame(t, h){ this.u.t.value = t; this.u.s.value = h; }
+}

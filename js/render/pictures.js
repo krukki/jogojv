@@ -22,6 +22,13 @@ export function person(x, cx, y, s, r, o = {}){
   x.save(); x.beginPath(); x.ellipse(cx, y + s*.02, s*.31, s*.38, 0, 0, 7); x.clip(); for (let i = 0; i < 7; i++){ x.fillStyle = `rgba(${skin*(.55 + r()*.6) | 0},${skin*(.52 + r()*.55) | 0},${skin*(.45 + r()*.5) | 0},.30)`; x.beginPath(); x.ellipse(cx + (r() - .5)*s*.3, y + (r() - .3)*s*.3, s*(.18 + r()*.2), s*(.035 + r()*.06), (r() - .5)*.3, 0, 7); x.fill(); } x.restore();
 }
 const P = {
+  // a foto da abertura: 3º B de 1998 com um único recorte, em (315, 178) de 512x354
+  turma(){
+    const [c, x] = cv(1024, 708), r = makeRng(717); x.save(); x.scale(2, 2); const g = x.createLinearGradient(0, 0, 0, 354); g.addColorStop(0, '#96917f'); g.addColorStop(.55, '#726e62'); g.addColorStop(1, '#3e3b31'); x.fillStyle = g; x.fillRect(0, 0, 512, 354); x.fillStyle = 'rgba(30,29,25,.6)'; for (let i = 0; i < 5; i++) x.fillRect(30 + i*98, 20, 62, 92); x.fillStyle = 'rgba(160,156,142,.35)'; for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) x.fillRect(35 + i*98 + j*19, 25, 15, 82);
+    for (const [m, y, s] of [[11, 128, 21], [12, 178, 24], [10, 234, 28]]) for (let i = 0; i < m; i++) person(x, 256 + (i - (m - 1)/2)*(470/m) + (r() - .5)*4, y + (r() - .5)*7, s, r, { blank:m === 12 && i === 7 });
+    x.fillStyle = '#e8e2cf'; x.fillRect(0, 322, 512, 32); x.fillStyle = '#2b2620'; x.font = `17px ${TYPE}`; x.textAlign = 'center'; x.fillText('Colégio Santa Otília   3º B   1998', 256, 344); x.restore();
+    x.globalCompositeOperation = 'multiply'; x.fillStyle = '#e8d3a6'; x.fillRect(0, 0, 1024, 708); x.globalCompositeOperation = 'source-over'; stains(x, 1024, 708, r, 4, '230,220,190'); grain(x, 1024, 708, 24, r); return c;
+  },
   photo(n){
     const [c, x] = cv(512, 354), r = makeRng(500 + n*31), g = x.createLinearGradient(0, 0, 0, 354); g.addColorStop(0, '#8b877c'); g.addColorStop(.55, '#6a675e'); g.addColorStop(1, '#3a382f'); x.fillStyle = g; x.fillRect(0, 0, 512, 354);
     x.fillStyle = 'rgba(30,29,25,.6)'; for (let i = 0; i < 5; i++) x.fillRect(30 + i*98, 20, 62, 92); x.fillStyle = 'rgba(160,156,142,.35)'; for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) x.fillRect(35 + i*98 + j*19, 25, 15, 82);
@@ -37,13 +44,14 @@ const P = {
     else person(x, 192, 230, 160, r, { dark:true });
     if (who !== 'santa'){ x.globalCompositeOperation = 'multiply'; x.fillStyle = '#dcc290'; x.fillRect(0, 0, 384, 532); x.globalCompositeOperation = 'source-over'; } stains(x, 384, 532, r, 5, '30,20,10'); grain(x, 384, 532, 24, r); return c;
   },
-  board(n){
+  board(id){
+    let [n, dig] = String(id).split('_');
     const [c, x] = cv(1024, 308), r = makeRng(60 + +n); x.fillStyle = '#26382f'; x.fillRect(0, 0, 1024, 308); for (let i = 0; i < 46; i++){ x.save(); x.translate(r()*1024, r()*308); x.rotate((r() - .5)*.7); const g = x.createLinearGradient(-160, 0, 160, 0); g.addColorStop(0, 'rgba(190,200,190,0)'); g.addColorStop(.5, `rgba(190,200,190,${.02 + r()*.05})`); g.addColorStop(1, 'rgba(190,200,190,0)'); x.fillStyle = g; x.fillRect(-160, -22, 320, 44); x.restore(); }
     const t = (s, a, b, z, al = .82, f = HAND, rot = 0) => { x.save(); x.translate(a, b); x.rotate(rot); x.font = `${z}px ${f}`; x.fillStyle = `rgba(236,238,228,${al})`; x.fillText(s, 0, 0); x.restore(); };
     n = +n;
     if (n === -2){ t('a prata escurece com a luz', 50, 70, 46); t('AgBr + luz  =  Ag + Br', 60, 140, 52); t('a chapa não enxerga o VERMELHO', 60, 214, 46); x.strokeStyle = 'rgba(236,238,228,.7)'; x.lineWidth = 3; x.strokeRect(48, 170, 520, 60); t('por isso a lâmpada do laboratório é vermelha', 60, 276, 36, .6); t('quem é prateado?', 760, 150, 44, .35, HAND, -.2); }
     else if (n === -1){ t('Colégio Santa Otília, 12 de novembro', 40, 60, 40, .7); t('tema: descreva o seu melhor amigo', 40, 130, 44); t('ele', 40, 200, 44, .5); t('ele tinha', 40, 260, 44, .35); t('fica quieto pra sair na foto', 640, 240, 40, .3, HAND, -.08); }
-    else { t('chamada', 40, 56, 40, .7); for (let i = 0; i < 27; i++) t(`${i + 1}`, 44 + (i % 9)*62, 112 + ((i/9) | 0)*52, 34, r() < .3 ? .12 : .6); t(['faltaram todos', 'quem senta aqui?', 'não apaguem', 'e a trigésima?'][n], 690, 80, 46, .7, HAND, -.05); /* o número do laboratório é escrito por cima no jogo */ }
+    else { t('chamada', 40, 56, 40, .7); for (let i = 0; i < 27; i++) t(`${i + 1}`, 44 + (i % 9)*62, 112 + ((i/9) | 0)*52, 34, r() < .3 ? .12 : .6); t(['faltaram todos', 'quem senta aqui?', 'não apaguem', 'e a trigésima?'][n], 690, 80, 46, .7, HAND, -.05); if (dig != null){ t('armário do laboratório', 660, 150, 34, .75); for (let i = 0; i < 4; i++){ x.strokeStyle = 'rgba(236,238,228,.75)'; x.lineWidth = 3; x.strokeRect(668 + i*74, 172, 60, 84); if (i === n) t(dig, 680 + i*74, 246, 96, .95); else t('?', 688 + i*74, 232, 44, .22); } } }
     grain(x, 1024, 308, 10, r); return c;
   },
   cork(n){
