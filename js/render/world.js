@@ -37,8 +37,10 @@ export class WorldView {
     await this.loadLight(); onStep(.15);
     this.mats = {}; this.structure(); onStep(.25);
     this.fittings(); await this.furniture(p => onStep(.25 + p*.45)); this.decals(); this.windows(); this.lamps(); this.pipes(); this.wallIndex(); if (F.turma){ this.gente = new Turma(this); await this.gente.build(); }
-    await lib.ready(); onStep(.8);
+    if (F.def.day) this.sky(); await lib.ready(); onStep(.8);
   }
+  // o céu é uma caixa só em cima do pátio. Um fundo claro em volta de tudo vazaria pelas emendas das paredes
+  sky(){ for (const r of this.F.rooms) if (r.sky){ const b = r.box, g = this.track(new THREE.BoxGeometry(b.x1 - b.x0, 40, b.z1 - b.z0)), m = this.ceu = new THREE.Mesh(g, this.track(new THREE.MeshBasicMaterial({ side:THREE.BackSide }))); g.setIndex([...g.index.array].filter((_, i) => i < 18 || i >= 24)); m.position.set((b.x0 + b.x1)/2, r.h + 20, (b.z0 + b.z1)/2); this.scene.add(m); } }
   track(o){ this.dispose_.push(o); return o; }
   mat(key, make){ return this.mats[key] || (this.mats[key] = this.track(make())); }
   async loadLight(){
