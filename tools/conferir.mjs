@@ -1,5 +1,5 @@
 /* Confere se tudo que fica em cima de alguma coisa encosta mesmo nela (nem voando, nem enterrado).
-   node --import ./tools/three-node.mjs tools/conferir.mjs <andar 0-3> <pasta com node_modules>   precisa de @gltf-transform/core, extensions e meshoptimizer */
+   node --import ./tools/three-node.mjs tools/conferir.mjs <andar 0-4> <pasta com node_modules>   precisa de @gltf-transform/core, extensions e meshoptimizer */
 import path from 'node:path'; import { createRequire } from 'node:module'; import { pathToFileURL, fileURLToPath } from 'node:url'; import * as THREE from 'three';
 import { FLOORS } from '../js/floors.js'; import { buildFloor } from '../js/plan.js'; import { buildProp, isProp } from '../js/render/props.js';
 const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), [,, n, mods] = process.argv, req = createRequire(path.join(path.resolve(mods || raiz), 'x.js')), imp = m => import(pathToFileURL(req.resolve(m)).href);
