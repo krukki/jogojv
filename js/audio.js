@@ -62,8 +62,12 @@ const MAKE = {
 // caixinha de música da abertura: uma valsa que perde corda
 const WALTZ = [[0, 76], [2, 79], [3, 83], [5, 81], [6, 79], [8, 76], [9, 78], [11, 74], [12, 71], [15, 72], [17, 76], [18, 79], [20, 78], [21, 76], [23, 72], [24, 71], [27, 75], [29, 78], [30, 76]], BASS = [[0, 52], [6, 50], [12, 47], [18, 48], [24, 47], [30, 52]];
 
+// Fabrica tudo aos poucos, sem travar a tela, e já no menu: quando a pessoa entra, o som está pronto. O que toca primeiro vem primeiro.
+const PRONTO = {}, ANTES = ['pagina', 'chuva', 'sala', 'tensao', 'passo_piso', 'passo_madeira', 'passo_cimento', 'clarao', 'liquido', 'clique'];
+let obra; export const fabrica = () => obra ||= (async () => { let t = performance.now(); for (const k of new Set([...ANTES, ...Object.keys(MAKE)])){ const [n, f] = MAKE[k], l = PRONTO[k] = []; for (let i = 0; i < n; i++){ const a = f(), b = new AudioBuffer({ length:a.length, numberOfChannels:1, sampleRate:SR }); b.copyToChannel(a, 0); l.push(b); if (performance.now() - t > 14){ await new Promise(r => setTimeout(r)); t = performance.now(); } } } })();
+
 export class Snd {
-  constructor(){ this.ctx = null; this.muted = false; this.vol = 1; this.B = {}; this.loops = {}; this.last = {}; this.occl = () => 0; this.pos = [0, 0]; }
+  constructor(){ this.ctx = null; this.muted = false; this.vol = 1; this.B = PRONTO;  this.loops = {}; this.last = {}; this.occl = () => 0; this.pos = [0, 0]; }
   // só pode começar depois de um toque ou tecla (regra dos navegadores)
   init(){
     if (this.ctx){ if (this.ctx.state !== 'running' && !this.paused) this.ctx.resume(); return; }
@@ -73,12 +77,12 @@ export class Snd {
     // o compressor devolve ganho e, com muita coisa junta, passaria do máximo: daqui em diante a curva dobra de leve e nunca chega a 1
     const baixa = c.createGain(), teto = c.createWaveShaper(); baixa.gain.value = .25; teto.curve = Float32Array.from({ length:8193 }, (_, i) => { const v = (i/4096 - 1)*4, a = Math.abs(v); return a < .7 ? v : Math.sign(v)*(.7 + .28*Math.tanh((a - .7)/.28)); });
     comp.connect(baixa); baixa.connect(teto); teto.connect(this.master); this.master.connect(c.destination);
-    this.dry = c.createGain(); this.dry.connect(this.muf); this.rev = c.createConvolver(); this.rev.buffer = this.impulse(1.9, 3.1); this.wet = c.createGain(); this.wet.gain.value = .5; this.rev.connect(this.wet); this.wet.connect(this.muf);
-    // gera aos poucos, para não travar a tela
-    this.ready = (async () => { let t = performance.now(); for (const [k, [n, f]] of Object.entries(MAKE)){ this.B[k] = []; for (let i = 0; i < n; i++){ const a = f(), b = c.createBuffer(1, a.length, SR); b.copyToChannel(a, 0); this.B[k].push(b); if (performance.now() - t > 14){ await new Promise(r => setTimeout(r)); t = performance.now(); } } } })();
+    this.dry = c.createGain(); this.dry.connect(this.muf); this.rev = c.createConvolver(); try { this.rev.buffer = this.impulse(1.9, 3.1); } catch (e){ console.warn('sem eco:', e); } this.wet = c.createGain(); this.wet.gain.value = .5; this.rev.connect(this.wet); this.wet.connect(this.muf);
+    this.ready = fabrica();
     for (const k of ['grito', 'passarinho']) fetch(`assets/som/${k}.mp3`).then(r => r.arrayBuffer()).then(b => new Promise((s, j) => c.decodeAudioData(b, s, j))).then(b => this.B[k] = [b]).catch(() => {});
   }
-  impulse(s, d){ const c = this.ctx, b = c.createBuffer(2, SR*s, SR); for (let ch = 0; ch < 2; ch++){ const a = b.getChannelData(ch); for (let i = 0; i < a.length; i++){ const t = i/a.length; a[i] = nz()*Math.pow(1 - t, d)*(i < 900 ? i/900 : 1); } lp(a, 3600); for (let k = 0; k < 9; k++){ const at = Math.floor((.008 + rnd()*.07)*SR); a[at] += (rnd() - .5)*2.4; } } return b; }
+  // o eco só é aceito na taxa do aparelho (48 kHz na maioria dos PCs); em outra, o navegador recusa
+  impulse(s, d){ const c = this.ctx, R = c.sampleRate, b = c.createBuffer(2, Math.floor(R*s), R); for (let ch = 0; ch < 2; ch++){ const a = b.getChannelData(ch); for (let i = 0; i < a.length; i++){ const t = i/a.length; a[i] = nz()*Math.pow(1 - t, d)*Math.min(1, i/(R*.02)); } lp(a, 3600*SR/R); for (let k = 0; k < 9; k++){ const at = Math.floor((.008 + rnd()*.07)*R); a[at] += (rnd() - .5)*2.4; } } return b; }
   setMuted(m){ this.muted = m; this.gain(); } setVol(v){ this.vol = v; this.gain(); } gain(){ if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : this.vol, this.ctx.currentTime, .04); }
   suspend(on){ this.paused = on; if (this.ctx) on ? this.ctx.suspend() : this.ctx.resume(); }
   muffle(f){ if (this.ctx) this.muf.frequency.setTargetAtTime(f, this.ctx.currentTime, .12); }
@@ -93,5 +97,5 @@ export class Snd {
   loop(id, name, vol, o = {}){ if (!this.ctx) return; let L = this.loops[id]; if (!L){ if (vol <= .001) return; if (!this.B[name]?.length) return; const s = this.ctx.createBufferSource(); s.buffer = this.B[name][0]; s.loop = true; const n = this.chain({ ...o, vol:0 }); s.connect(n.g); s.start(0, Math.random()*s.buffer.duration); L = this.loops[id] = { s, n, name }; } const t = this.ctx.currentTime; let v = vol; if (o.x != null && L.n.p){ this.place(L.n, o.x, o.y ?? 1.2, o.z); const oc = this.occl(o.x, o.z); L.n.f.frequency.setTargetAtTime(16000*Math.pow(.05, oc), t, .1); v *= 1 - oc*.5; } L.n.g.gain.setTargetAtTime(v, t, o.fade ?? .25); if (o.rate) L.s.playbackRate.setTargetAtTime(o.rate, t, .1); }
   stopLoops(){ for (const L of Object.values(this.loops)){ try { L.n.g.gain.setTargetAtTime(0, this.ctx.currentTime, .15); L.s.stop(this.ctx.currentTime + .8); } catch {} } this.loops = {}; }
   musicBox(on){ clearTimeout(this.mbT); if (!on || !this.ctx) return; const c = this.ctx, note = (m, at, g, d) => { const f = 440*Math.pow(2, (m - 69)/12)*(1 + (Math.random() - .5)*.005); for (const [k, a, dc] of [[1, 1, d], [2.76, .28, d*.35], [5.4, .10, d*.16]]){ const o = c.createOscillator(), e = c.createGain(); o.frequency.value = f*k; e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(g*a, at + .004); e.gain.exponentialRampToValueAtTime(.0001, at + dc); o.connect(e); e.connect(this.rev); const q = c.createGain(); q.gain.value = .35; e.connect(q); q.connect(this.dry); o.start(at); o.stop(at + dc + .05); } };
-    const run = () => { if (c.state !== 'running'){ this.mbT = setTimeout(run, 600); return; } let t = c.currentTime + .3, end = t; const at = b => { const k = b/33; return t + b*(.31 + k*k*.20); }; for (const [b, m] of WALTZ){ note(m, at(b), .085, 2.6); end = at(b); } for (const [b, m] of BASS){ note(m, at(b), .07, 3); note(m + 7, at(b + 2), .03, 1.8); note(m + 12, at(b + 4), .03, 1.8); } this.mbT = setTimeout(run, (end - c.currentTime + 5)*1000); }; run(); }
+    const run = () => { if (c.state !== 'running'){ this.mbT = setTimeout(run, 600); return; } let t = c.currentTime + .3, end = t; const at = b => { const k = b/33; return t + b*(.31 + k*k*.20); }; for (const [b, m] of WALTZ){ note(m, at(b), .17, 2.6); end = at(b); } for (const [b, m] of BASS){ note(m, at(b), .14, 3); note(m + 7, at(b + 2), .06, 1.8); note(m + 12, at(b + 4), .06, 1.8); } this.mbT = setTimeout(run, (end - c.currentTime + 5)*1000); }; run(); }
 }

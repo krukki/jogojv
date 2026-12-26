@@ -110,7 +110,9 @@ const LIGHTS = `
     if (at < 1e-4) continue;
     at *= jvReach(i, -d.xz);
     jl.direction = normalize((viewMatrix*vec4(L, 0.)).xyz); jl.color = uLC[i].rgb*at*mix(.6, 1., gOcc); jl.visible = true;
-    RE_Direct(jl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+    // w = 2: luz rebatida. Vem da parede toda, então clareia mas não faz ponto de reflexo no chão
+    if (uLC[i].w > 1.5) reflectedLight.directDiffuse += saturate(dot(geometryNormal, jl.direction))*jl.color*BRDF_Lambert(material.diffuseColor);
+    else RE_Direct(jl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
     #ifdef JV_LM
       irradiance += uLC[i].rgb*at*.05*PI;
     #endif
@@ -251,11 +253,11 @@ export function puddleMaterial(LU, tex){
       vec2 w1 = texture2D(tNoise, vWP.xz*.9 + uTime*.003).rg - .5, w2 = texture2D(tNoise, vWP.xz*2.3 - uTime*.005).ba - .5; vec3 N = normalize(vec3((w1.x + w2.x*.5)*.022, 1., (w1.y + w2.y*.5)*.022)), V = normalize(cameraPosition - vWP), R = reflect(-V, N);
       vec3 lo = vec3(vBx.x, 0., vBx.y) + .12, hi = vec3(vBx.z, 3.2, vBx.w) - .12, t3 = max((hi - vWP)/R, (lo - vWP)/R); float t = min(min(t3.x, t3.z), t3.y); vec3 h = clamp(vWP + R*t, lo, hi); bool teto = t3.y <= min(t3.x, t3.z);
       float g = texture2D(tNoise, (h.xz + h.y)*.31).r; vec3 alb = teto ? vec3(.40, .37, .32)*(.6 + .8*g) : (h.y < 1.32 ? vec3(.10, .11, .09) : vec3(.44, .40, .30))*(.55 + .9*g); vec3 L = jvAt(h)*.9;
-      vec3 d = h - uTP; float dl = length(d), c = dot(d/dl, uTD); L += uTC*smoothstep(.72, .86, c)*(.35 + .65*smoothstep(.80, .97, c))/(dl*dl + 1.)*.30;
+      vec3 d = h - uTP; float dl = length(d), c = dot(d/dl, uTD); L += uTC*smoothstep(.78, .88, c)*(.35 + .65*smoothstep(.90, .985, c))/(dl*dl + 1.)*.30;
       float F = .025 + .975*pow(1. - clamp(dot(N, V), 0., 1.), 5.); pocaR = alb*L*F*2.8; gRough = .06; gOcc = 1.; diffuseColor = vec4(vec3(.012, .011, .009), max(pocaA*.80, borda*.30)); }`,
     rough:'float roughnessFactor = mix(.75, .05, pocaA);', normal:'normal = normalize(mix(normal, normalize((viewMatrix*vec4(N0, 0.)).xyz), pocaA));'.replace('N0', 'vec3((texture2D(tNoise, vWP.xz*.9 + uTime*.003).rg - .5)*.03, 1.).xzy'), emit:'totalEmissiveRadiance += pocaR*pocaA/max(diffuseColor.a, .05);' });
 }
-export function glbMaterial(LU, src){ const m = src.clone(); m.envMapIntensity = 0; return patch(m, LU, { key:'glb', rough:'#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor, .08, 1.);' }); }
+export function glbMaterial(LU, src){ const m = src.clone(); m.envMapIntensity = 0; if (m.transparent) m.roughness *= .2; /* vidro: um brilho pequeno, não a chapa inteira branca */ return patch(m, LU, { key:'glb', rough:'#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor, .08, 1.);' }); }
 export function lampMaterial(LU, uEm){ return patch(new THREE.MeshStandardMaterial({ color:0x999488, roughness:.3 }), LU, { key:'lamp', defines:{ JV_LAMP:1 }, uniforms:{ uEm }, fpars:'uniform vec3 uEm[6];', emit:'totalEmissiveRadiance += uEm[int(vLamp + .5)];' }); }
 /* ---------- vidro das janelas: noite, chuva e relâmpago lá fora ---------- */
 export function glassMaterial(LU){
