@@ -1,6 +1,6 @@
 /* Desenha o jogo. Quem usa: js/main.js (e as ferramentas de teste). Só recebe estado, nunca muda regras. */
 import * as THREE from 'three';
-import { TexLib, noiseTexture, cookieTexture, loadImage } from './textures.js';
+import { TexLib, noiseTexture, cookieTexture, CONE, loadImage } from './textures.js';
 import { lightUniforms, patch, LN } from './materials.js';
 import { WorldView, SOL, modelsBegin, modelsFree, modelTextures } from './world.js';
 import { picturesBegin, picturesFree, picturesNow } from './pictures.js';
@@ -8,7 +8,7 @@ import { Post } from './post.js';
 import { Joao, Lambe, Mate } from './actors.js';
 import { ItemsView } from './items.js';
 import { clamp, damp } from '../util.js';
-const V3 = THREE.Vector3;
+const V3 = THREE.Vector3; const _b = new V3();
 
 export const QUALITY = {
   baixa:{ tex:512, glb:256, msaa:0, bloom:3, shadow:512, scale:.7, shafts:false, mirror:0 },
@@ -21,7 +21,7 @@ export class Renderer {
     r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = quality === 'baixa' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; r.info.autoReset = false;
     this.lib = new TexLib(r, this.q.tex); this.texMax = this.q.glb; this.LU = lightUniforms(); this.LU.tNoise.value = noiseTexture(256); this.post = new Post(r, this.q); this.post.u.tNoise.value = this.LU.tNoise.value;
     this.cam = new THREE.PerspectiveCamera(66, 1, .04, 90); this.cam.rotation.order = 'YXZ'; this.time = 0; this.dyn = 1; this.groups = [1, 1, 0, 1, 0]; this.lightning = 0; this.dim = 1; this.day = this.dayWant = 1; this.mates = new Map(); this.clones = new Map(); this.lights = [];
-    const t = this.torch = new THREE.SpotLight(0xffffff, 0, 44, .80, .04, 1.3); t.map = cookieTexture(); t.castShadow = true; t.shadow.mapSize.set(this.q.shadow, this.q.shadow); t.shadow.camera.near = .12; t.shadow.camera.far = 26; t.shadow.bias = -.0006; t.shadow.normalBias = .018; t.shadow.radius = 2.2; t.shadow.focus = 1.05; /* a máscara cobre o cone inteiro, sem fresta branca na borda */ this.aim = new V3(0, 0, -1);
+    const t = this.torch = new THREE.SpotLight(0xffffff, 0, 44, CONE, .04, 1.3); t.map = cookieTexture(); t.castShadow = true; t.shadow.mapSize.set(this.q.shadow, this.q.shadow); t.shadow.camera.near = .12; t.shadow.camera.far = 26; t.shadow.bias = -.0006; t.shadow.normalBias = .018; t.shadow.radius = 2.2; t.shadow.focus = 1.05; /* a máscara cobre o cone inteiro, sem fresta branca na borda */ this.aim = new V3(0, 0, -1);
     this.dust = this.makeDust();
   }
   mirrorMaterial(){ const u = this.mirU = { tM:{ value:null }, uMM:{ value:new THREE.Matrix4() }, uOn:{ value:0 } }; return patch(new THREE.MeshStandardMaterial({ color:0x0b0c0c, roughness:.12, metalness:0, vertexColors:true }), this.LU, { key:'espelho', uniforms:u, fpars:'uniform sampler2D tM; uniform mat4 uMM; uniform float uOn;', emit:'{ vec4 q = uMM*vec4(vWP, 1.); vec2 m = q.xy/q.w; float g = texture2D(tNoise, vWP.xy*1.1 + vWP.z*1.1).r*.65 + texture2D(tNoise, vWP.yz*2.7 + vWP.x*2.7).g*.35; vec3 r = texture2D(tM, m + (texture2D(tNoise, vWP.xy*3. + vWP.z*3.).rg - .5)*.006).rgb; float old = smoothstep(.60, .80, g); totalEmissiveRadiance += (uOn > .5 ? r*vec3(.80, .84, .82) : vAmb*.25)*(1. - old*.85); }' }); }
@@ -52,14 +52,20 @@ export class Renderer {
     cam.position.set(s.cam.x, s.cam.y, s.cam.z); cam.rotation.set(s.cam.pitch, s.cam.yaw, s.cam.roll || 0); cam.updateMatrixWorld(); this.lightning = Math.max(0, this.lightning - dt*(this.lightning > .5 ? 3 : 1.6)); this.applyLights(dt); view.updateDoors(dt);
     const hf = 2*Math.atan(Math.tan(cam.fov*Math.PI/360)*cam.aspect); view.updateVisible(s.cam.x, s.cam.z, s.cam.yaw, Math.abs(s.cam.pitch) > .9 ? Math.PI*2 : hf/Math.max(.5, Math.cos(s.cam.pitch)));
     // lanterna: abaixo e quase no prumo do olho, com atraso (mais para o lado, todo batente jogava uma faixa preta do chão ao teto)
-    const fw = new V3(0, 0, -1).applyQuaternion(cam.quaternion), rt = new V3(1, 0, 0).applyQuaternion(cam.quaternion), T = this.torch; this.aim.lerp(fw, 1 - Math.exp(-14*dt)).normalize(); const bob = s.cam.bob || 0; T.position.copy(cam.position).addScaledVector(rt, .04 + Math.sin(bob)*.012).addScaledVector(fw, .05); T.position.y -= .20 - Math.abs(Math.cos(bob))*.012; T.target.position.copy(T.position).addScaledVector(this.aim, 5).add(new V3(0, .10, 0)); T.target.updateMatrixWorld(); const pw = s.torch.on ? s.torch.power : 0; { const h = pw > .02 && this.hit(T.position, this.aim, 6), d = h ? h.d : 6; this.nearK = damp(this.nearK ?? 1, clamp(.05 + d*.27, .11, 1), 7, dt); } T.intensity = 46*pw*this.nearK; T.visible = true; T.color.setRGB(...(s.torch.red ? [1, .035, .012] : [1, .955, .87])); LU.uTP.value.copy(T.position); LU.uTD.value.copy(this.aim); LU.uTC.value.setRGB(T.color.r, T.color.g, T.color.b).multiplyScalar(T.intensity);
-    this.dustU.uC.value.copy(cam.position); this.dustU.uP.value.copy(T.position); this.dustU.uD.value.copy(this.aim); this.dustU.uT.value = this.F.def.day ? 7 : this.time; if (view.gente) view.gente.frame(dt, s.parados, cam, hf, this.time); this.dustU.uK.value = pw*(s.torch.red ? .25 : .9); view.sample(s.cam.x, 1.5, s.cam.z, this._a || (this._a = [new V3(), new V3(), new V3()])); this.dustU.uA.value.copy(this._a[0]);
+    const fw = new V3(0, 0, -1).applyQuaternion(cam.quaternion), rt = new V3(1, 0, 0).applyQuaternion(cam.quaternion), T = this.torch; this.aim.lerp(fw, 1 - Math.exp(-14*dt)).normalize(); const bob = s.cam.bob || 0; T.position.copy(cam.position).addScaledVector(rt, .04 + Math.sin(bob)*.012).addScaledVector(fw, .05); T.position.y -= .18 - Math.abs(Math.cos(bob))*.012; const pw = s.torch.on ? s.torch.power : 0;
+    // o facho cruza a mira na distância do que está na frente: sem isso, de perto, ele batia bem abaixo dela
+    { const h = pw > .02 && this.hit(cam.position, this.aim, 12), d = h ? h.d + .3 : 12; this.nearK = damp(this.nearK ?? 1, clamp(.03 + d*.24, .10, 1), 7, dt); this.perto = damp(this.perto ?? .1, 1/Math.max(.9, d), 9, dt); }
+    T.target.position.copy(cam.position).addScaledVector(this.aim, 1/this.perto); T.target.updateMatrixWorld(); const foco = T.target.position.clone().sub(T.position).normalize(); T.intensity = 46*pw*this.nearK; T.visible = true; T.color.setRGB(...(s.torch.red ? [1, .035, .012] : [1, .955, .87])); LU.uTP.value.copy(T.position); LU.uTD.value.copy(foco); LU.uTC.value.setRGB(T.color.r, T.color.g, T.color.b).multiplyScalar(T.intensity);
+    this.dustU.uC.value.copy(cam.position); this.dustU.uP.value.copy(T.position); this.dustU.uD.value.copy(foco); this.dustU.uT.value = this.F.def.day ? 7 : this.time; if (view.gente) view.gente.frame(dt, s.parados, cam, hf, this.time); this.dustU.uK.value = pw*(s.torch.red ? .25 : .9); view.sample(s.cam.x, 1.5, s.cam.z, this._a || (this._a = [new V3(), new V3(), new V3()])); this.dustU.uA.value.copy(this._a[0]);
     // atores
     if (s.joao) this.joao.update(dt, s.joao, view, this.time); else this.joao.root.visible = false; for (const [id, a] of this.clones) if (!s.clones?.some(c => c.id === id)) a.root.visible = false; for (const c of s.clones || []){ let a = this.clones.get(c.id); if (!a){ a = new Joao(this, this.photo); this.clones.set(c.id, a); } if (a.root.parent !== view.scene) view.scene.add(a.root); a.update(dt, c, view, this.time); } if (s.lambe) this.lambe.update(dt, s.lambe, view, this.time, s.onStep); else { this.lambe.root.visible = false; this.lambe.first = true; }
     const list = []; for (const a of [this.joao, ...this.clones.values()]) if (a.root.visible){ const p = a.lpos, k = a.power; list.push({ x:p.x, y:p.y, z:p.z, range:8.5, color:[3.0*k, .16*k, .05*k] }); } for (const l of s.lights || []) list.push(l);
     if (pw > .05 && !s.torch.red) list.push({ bounce:1, x:0, y:0, z:0 });
     list.sort((a, b) => (b.pri || 0) - (a.pri || 0)); for (let i = 0; i < LN; i++){ const l = list[i]; if (!l){ LU.uLC.value[i].w = 0; continue; }
-      if (l.bounce){ const h = this.hit(T.position, this.aim, 14) || { x:T.position.x + this.aim.x*9, y:1.4, z:T.position.z + this.aim.z*9, d:14 }, k = 1.5*pw*Math.min(1, .35 + h.d*.4)/(1 + h.d*.32); LU.uLP.value[i].set(h.x, h.y, h.z, 5.5); LU.uLC.value[i].set(k, k*.92, k*.8, 1); LU.uLD.value[i].set(0, 0, 0, -1); view.castVis(i, h.x, h.z, 5.5); continue; }
+      if (l.bounce){ const h = this.hit(cam.position, this.aim, 14) || { x:cam.position.x + this.aim.x*9, y:1.4, z:cam.position.z + this.aim.z*9, d:14 }, B = this.volta || (this.volta = { p:new V3(h.x, h.y, h.z), k:0 }), longe = Math.hypot(h.x - B.p.x, h.y - B.p.y, h.z - B.p.z);
+        // a mira passou para outra parede: a luz rebatida apaga aqui e acende lá, em vez de pular
+        if (longe > .9){ B.k = damp(B.k, 0, 16, dt); if (B.k < .06 || longe > 12) { B.k = 0; B.p.set(h.x, h.y, h.z); } } else { B.p.lerp(_b.set(h.x, h.y, h.z), 1 - Math.exp(-14*dt)); B.k = damp(B.k, 1.5*Math.min(1, .35 + h.d*.4)/(1 + h.d*.32), 9, dt); }
+        const k = B.k*pw; h.x = B.p.x; h.y = B.p.y; h.z = B.p.z; LU.uLP.value[i].set(h.x, h.y, h.z, 5.5); LU.uLC.value[i].set(k, k*.92, k*.8, 2); LU.uLD.value[i].set(0, 0, 0, -1); view.castVis(i, h.x, h.z, 5.5); continue; }
       LU.uLP.value[i].set(l.x, l.y, l.z, l.range); LU.uLC.value[i].set(...l.color, 1); if (l.dir) LU.uLD.value[i].set(...l.dir, l.cone); else LU.uLD.value[i].set(0, 0, 0, -1); view.castVis(i, l.x, l.z, l.range); }
     view.nearLamps(s.cam.x, s.cam.z, LU.uG.value); this.items.frame(this.time, this.H); if (view.shafts) view.shafts.visible = true;
     this.gl.info.reset(); { const sm = this.gl.shadowMap; sm.autoUpdate = pw > .01 || !this.torch.shadow.map; if (this.mirror() && !s.joao?.espelho) sm.autoUpdate = false; } // lanterna apagada não precisa da passada de sombra, e o espelho já fez a deste quadro

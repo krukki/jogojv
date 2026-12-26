@@ -40,8 +40,10 @@ export function noiseTexture(size = 256){
   const t = new THREE.DataTexture(d, size, size); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 // máscara da lanterna: centro quente, anéis fracos e borda suja, como numa lanterna de verdade
+export const CONE = .68; // meia abertura do facho, em radianos
 export function cookieTexture(){
   const s = 256, data = new Uint16Array(s*s*4), H = THREE.DataUtils.toHalfFloat, n = makeRng(3), dirt = Array.from({ length:26 }, () => [n()*s, n()*s, 4 + n()*22, n()*.10]);
-  for (let j = 0; j < s; j++) for (let i = 0; i < s; i++){ const r = Math.hypot(i - s/2, j - s/2)/(s/2); let v = .26*Math.exp(-r*r*3.2) + .80*Math.exp(-r*r*17) + .035*Math.exp(-((r - .46)**2)*200) + .02*Math.exp(-((r - .66)**2)*260); { const q = Math.max(0, Math.min(1, (1 - r)*2.2)); v *= q*q*(3 - 2*q); } for (const [a, b, q, k] of dirt){ const d = Math.hypot(i - a, j - b)/q; if (d < 1) v *= 1 - k*(1 - d); } const g = Math.min(1, v), o = (j*s + i)*4; data[o] = H(g); data[o + 1] = H(g*(.985 - r*.03)); data[o + 2] = H(g*(.95 - r*.09)); data[o + 3] = H(1); }
+  for (let j = 0; j < s; j++) for (let i = 0; i < s; i++){ const r = Math.hypot(i - s/2, j - s/2)/(s/2); // como numa lanterna de verdade: miolo forte, coroa em volta e um halo fraco que acaba numa borda macia (a = ângulo a partir do centro)
+    const a = Math.atan(r*Math.tan(CONE)); let v = .74*Math.exp(-((a/.15)**2)) + .25*Math.exp(-((a/.32)**2)) + .10 + .03*Math.exp(-(((a - .47)/.05)**2)); { const q = Math.max(0, Math.min(1, (CONE - a)/.20)); v *= q*q*(3 - 2*q); } for (const [x, y, q, k] of dirt){ const d = Math.hypot(i - x, j - y)/q; if (d < 1) v *= 1 - k*(1 - d); } const g = Math.min(1, v), o = (j*s + i)*4; data[o] = H(g); data[o + 1] = H(g*(.985 - r*.03)); data[o + 2] = H(g*(.95 - r*.09)); data[o + 3] = H(1); }
   const t = new THREE.DataTexture(data, s, s, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
