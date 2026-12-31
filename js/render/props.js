@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../../vendor/three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from '../../vendor/three/addons/geometries/RoundedBoxGeometry.js';
 
+import { CABINE } from '../propdims.js';
 const PI = Math.PI, V2 = (x, y) => new THREE.Vector2(x, y), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 // tamanho real (m) de uma repetição de cada textura
 export const TILE = { locker:1, rust:1, paintwood:.76, panel:2.1, oldwood:3, plaster:2, brick:2, concrete:2, tile:1.27, terrazzo:2, plain:1 };
@@ -84,8 +85,26 @@ const P = {
   sink1(k){ k.lathe([[.0, 0], [.09, 0], [.08, .1], [.075, .5], [.12, .66], [.0, .66]], 0, 0, -.06, 'ceramic', CERAM); k.box(.62, .09, .46, 0, .76, -.03, 'ceramic', CERAM, undefined, .04); k.box(.62, .1, .06, 0, .82, -.23, 'ceramic', CERAM, undefined, .02); basin(k, 0, .855, .02); },
   mirror(k){ mirror(k, 2.2, .9); }, mirror1(k){ mirror(k, .7, .9); },
   toilet(k){ k.lathe([[0, 0], [.12, 0], [.11, .06], [.1, .2], [.17, .33], [.19, .39], [.17, .4], [.13, .37], [.08, .26], [0, .24]], 0, 0, .06, 'ceramic', CERAM, 24, 1, 1.32); k.lathe([[.13, 0], [.185, 0], [.19, .012], [.18, .025], [.135, .025], [.13, 0]], 0, .4, .06, 'plain', 0x3a3632, 24, 1, 1.32); k.box(.38, .36, .17, 0, .42, -.255, 'ceramic', CERAM, undefined, .025); k.box(.4, .035, .19, 0, .78, -.255, 'ceramic', CERAM, undefined, .012); k.cyl(.02, .02, .02, 0, .81, -.255, 'steel', STEEL); },
-  partition(k){ k.box(.035, 1.85, 1.38, 0, .15, 0, 'locker', 0x9db3ab); for (const z of [-.6, .6]) k.cyl(.015, .015, .15, 0, 0, z, 'steel', 0x777777); },
-  stalldoor(k){ k.box(.74, 1.8, .03, 0, .15, 0, 'locker', 0x9db3ab); k.cyl(.02, .02, .03, .3, 1.02, .03, 'steel', STEEL, [PI/2, 0, 0]); },
+  partition(k){ k.box(.035, 1.85, 1.35, 0, .15, 0, 'locker', 0x9db3ab, undefined, .004); k.cyl(.016, .016, .15, 0, 0, -.55, 'steel', 0x777777); k.cyl(.03, .03, .012, 0, 0, -.55, 'steel', 0x777777); for (const y of [.42, 1.72]) for (const s of [-1, 1]) k.box(.022, .06, .045, s*.028, y, .652, 'steel', STEEL); },
+  // frente da cabine: dois batentes até o chão, travessa em cima e a porta na dobradiça, abrindo para dentro (-z)
+  cabine(k, { data }){
+    const { l, a } = data, w = CABINE, h = l/2, m = (h - w/2), C = 0x9db3ab; for (const s of [-1, 1]){ k.box(m, 1.9, .036, s*(w/2 + m/2), .1, 0, 'locker', C, undefined, .004); k.box(Math.max(.04, m - .05), .1, .026, s*(w/2 + m/2), 0, 0, 'steel', 0x777777); }
+    k.box(l, .055, .05, 0, 2, 0, 'steel', 0x8a8f8c, undefined, .004);
+    const D = k.mat4(-w/2 + .006, 0, -.004, 0, a, 0), em = (g, mat, c, x, y, z, rot) => { const M = k.mat4(x, y, z, ...(rot || [0, 0, 0])); k.add(g, mat, c, D.clone().multiply(M)); }, W = w - .016;
+    em(new RoundedBoxGeometry(W, 1.78, .03, 1, .004), 'locker', C, W/2, 1.05, 0); for (const y of [.36, 1.06, 1.76]){ em(new THREE.CylinderGeometry(.011, .011, .09, 10), 'steel', STEEL, 0, y, .017); em(new THREE.BoxGeometry(.07, .055, .004), 'steel', STEEL, .042, y, .017); }
+    // puxador dos dois lados e o disco do trinco, travado ou livre
+    for (const s of [-1, 1]){ em(new THREE.CylinderGeometry(.011, .011, .12, 10), 'steel', STEEL, W - .075, 1.12, s*.046); for (const y of [1.07, 1.17]) em(new THREE.CylinderGeometry(.007, .007, .034, 8), 'steel', STEEL, W - .075, y, s*.03, [PI/2, 0, 0]); }
+    em(new THREE.CylinderGeometry(.026, .026, .008, 18), 'steel', STEEL, W - .075, .98, .019, [PI/2, 0, 0]); em(new THREE.BoxGeometry(.03, .012, .004), 'plain', a < .5 ? 0x7a1c14 : 0x2f5a36, W - .075, .98, .0245);
+  },
+  interruptor(k){ k.box(.078, .12, .009, 0, -.06, .0045, 'plain', 0xcfc6ac, undefined, .003); k.box(.026, .05, .012, 0, -.025, .011, 'plain', 0xe4dcc4, [.16, 0, 0], .002); for (const y of [-.045, .045]) k.cyl(.004, .004, .003, 0, y - .0015, .0095, 'steel', STEEL, [PI/2, 0, 0], 8); },
+  tomada(k){ k.box(.078, .12, .009, 0, -.06, .0045, 'plain', 0xcfc6ac, undefined, .003); k.cyl(.022, .024, .004, 0, -.002, .0105, 'plain', 0xded5bc, [PI/2, 0, 0], 18); for (const x of [-.01, .01]) k.cyl(.0032, .0032, .002, x, -.001, .0128, 'black', 0x080808, [PI/2, 0, 0], 8); },
+  // y = 0 no meio: cilindro embaixo, placa em cima
+  extintor(k){ const z = .1, r = .066; k.box(.05, .1, .035, 0, -.16, .0175, 'steel', 0x6a6a66); k.lathe([[0, 0], [r - .004, 0], [r, .012], [r, .40], [r*.86, .45], [r*.5, .478], [.02, .49], [.02, .52], [0, .52]], 0, -.62, z, 'plain', 0x8e1610, 22); k.cyl(r + .0015, r + .0015, .13, 0, -.42, z, 'plain', 0xd8d0b8, undefined, 22, true); k.cyl(.02, .017, .035, 0, -.10, z, 'brass', 0xb08a4a); k.box(.018, .016, .11, 0, -.052, z + .03, 'black', 0x181818, [.18, 0, 0], .003); k.box(.018, .012, .1, 0, -.078, z + .03, 'black', 0x181818, undefined, .003); k.tube([[.018, -.085, z], [.07, -.1, z], [.095, -.2, z], [.088, -.38, z + .005], [.078, -.46, z + .01]], .0085, 'black', 0x141414, 16, 7); k.cyl(.009, .017, .07, .077, -.53, z + .01, 'black', 0x141414); k.box(.27, .27, .006, 0, .42, .004, 'plain', 0x9c1a12, undefined, 0); k.box(.225, .225, .003, 0, .4425, .0075, 'plain', 0xd9cda8, undefined, 0); k.cyl(.034, .034, .002, -.02, .50, .0095, 'plain', 0x9c1a12, [PI/2, 0, 0], 18); k.box(.05, .13, .002, -.02, .465, .0098, 'plain', 0x9c1a12, undefined, 0); k.box(.06, .014, .002, .03, .598, .0098, 'plain', 0x9c1a12, [0, 0, -.35], 0); },
+  lixeira(k){ k.lathe([[0, 0], [.108, 0], [.114, .008], [.142, .36], [.15, .366], [.15, .376], [.138, .376], [.108, .02], [0, .02]], 0, 0, 0, 'steel', 0x5c625e, 26); for (const [x, z, c, a] of [[.03, .02, 0xcfc7ad, .3], [-.04, -.03, 0xb7ad90, 1.4], [.0, .06, 0xd8d2bd, 2.2]]) k.add(new THREE.IcosahedronGeometry(.045, 0), 'plain', c, k.mat4(x, .30, z, a, a*1.7, 0)); },
+  papelhig(k){ k.box(.05, .05, .012, 0, .05, .006, 'steel', STEEL); k.tube([[0, .075, .01], [0, .07, .06], [-.075, .04, .06], [-.075, 0, .06], [.06, 0, .06]], .004, 'steel', STEEL, 20, 6); k.cyl(.052, .052, .1, 0, -.05, .06, 'plain', 0xd6d0be, [0, 0, PI/2], 20); k.box(.1, .11, .002, 0, -.12, .111, 'plain', 0xd6d0be, [.06, 0, 0], 0); },
+  toalheiro(k){ k.box(.27, .34, .11, 0, -.15, .055, 'steel', 0xa9aca6, undefined, .012); k.box(.2, .014, .004, 0, -.12, .111, 'black', 0x0c0c0c, undefined, 0); k.box(.17, .07, .002, .008, -.185, .098, 'plain', 0xb59f78, [.1, 0, .04], 0); k.cyl(.009, .009, .004, 0, .13, .111, 'black', 0x181818, [PI/2, 0, 0], 12); },
+  saboneteira(k){ k.box(.095, .15, .075, 0, -.04, .0375, 'plain', 0xc9c3b0, undefined, .012); k.box(.045, .06, .02, 0, -.075, .07, 'steel', STEEL, [.2, 0, 0], .004); k.box(.02, .03, .003, 0, .02, .0765, 'black', 0x20241f, undefined, 0); },
+  ralo(k){ k.cyl(.085, .085, .003, 0, 0, 0, 'steel', 0x77756c, undefined, 24); for (let i = -2; i <= 2; i++) k.box(.11 - Math.abs(i)*.018, .001, .009, 0, .0031, i*.026, 'black', 0x050505, undefined, 0); },
   counter(k, { size, data }){
     const [w, h, d] = size || [2, .95, .7];
     if (data?.stagefront) return k.box(w, h, d, 0, 0, 0, 'panel', 0x7a5a40, undefined, 0);

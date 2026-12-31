@@ -1,6 +1,6 @@
 /* TEXTOS. História: "Não se Mexa".
    Quem escreve: Regina Lobo (professora do 3º B), Seu Dirceu (zelador), Irmã Amparo (diretora),
-   Anselmo Prata (o retratista) e João Vitão (no verso da própria foto). */
+   Anselmo Prata (o retratista) e João Vitão (no verso das fotos que acha). */
 export const TITLE = 'João Vitão', SUBTITLE = 'Não se Mexa';
 
 export const INTRO = [
@@ -17,7 +17,7 @@ export const NOTES = {
     { id:'t1', w:'regina', r:['H'], fixed:true, title:'Diário de classe, 3º B', text:'3 de novembro. Fiz a chamada e deu trinta. Ontem deu trinta e um.\n\nPerguntei quem tinha faltado. Ninguém entendeu a pergunta.\n\nTem uma carteira sobrando perto da janela, com chiclete fresco embaixo.' },
     { id:'t2', w:'dirceu', r:['P', 'T'], title:'Bilhete do zelador', text:'Professora, o quadro de luz caiu de novo e não é a chuva.\n\nToda vez que ele tira foto no porão, some a energia do prédio inteiro. São três fusíveis. Eu guardo a chave do depósito fora do lugar porque ele mexe nas minhas coisas.\n\nDirceu' },
     { id:'t3', w:'amparo', r:['D', 'S'], title:'Circular da direção', text:'Senhores pais,\n\nA foto oficial da turma será feita pelo Sr. Anselmo Prata, retratista de confiança da casa desde 1953.\n\nPedimos cabelo penteado e obediência. Quem se mexe estraga a chapa.\n\nIrmã Amparo' },
-    { id:'t4', w:'dirceu', r:['K', 'E', 'A'], title:'Atrás de uma nota fiscal', text:'Vi um retrato andando no corredor. Papel, do tamanho de gente. Tinha uma luz vermelha na mão.\n\nCorri. Ele veio atrás, passou por baixo da porta feito carta.\n\nO esquisito é que ele não parecia bravo. Parecia com pressa.' },
+    { id:'t4', w:'dirceu', r:['K', 'E', 'A'], title:'Atrás de uma nota fiscal', text:'Vi um aluno no corredor, três da manhã. Camiseta branca, óculos, uma luz vermelha na mão. É o da foto, só que inteiro.\n\nCorri. Fechei a porta e ele passou assim mesmo, feito luz por fresta.\n\nO esquisito é que ele não parecia bravo. Parecia com pressa.' },
     { id:'t5', w:'regina', r:['G', 'Q'], title:'Redação corrigida', text:'Tema: descreva o seu melhor amigo.\n\n“Ele tinha”\n\nA folha acaba aí. A aluna chorou e não soube me dizer por quê.\n\nDei dez.' },
   ],
   andar1:[
@@ -26,12 +26,13 @@ export const NOTES = {
     { id:'a3', w:'joao', r:['R'], title:'Mural do grêmio', text:'CHAPA ÚNICA\nJoão Vitão pra presidente\n\nPropostas:\n1. recreio de 40 min\n2. liberar pastel fiado\n3. nunca mais foto de turma, dá um azar danado\n\n(se eleito prometo não parar quieto)' },
     { id:'a4', w:'dirceu', r:['Z', 'V'], title:'Caderno do Dirceu', text:'Antes de disparar, o passarinho de lata canta. Dá uns dois segundos.\n\nQuem fica parado some. Quem corre sai borrado, e borrado não serve pra ele.\n\nFoi assim que o menino escapou pela metade.' },
     { id:'a5', w:'amparo', r:['M', 'b'], title:'Carta não enviada', text:'O Sr. Prata diz que as crianças não sofrem. Que ficam com quinze anos para sempre, e que isso é mais do que a filha dele teve.\n\nEu assinei a autorização. Que Santa Otília me tire a vista.' },
+    { id:'a6', w:'anselmo', r:['M', 'V', 'b'], title:'Livro do retratista: retoque', text:'O rapaz da cantina mexeu-se em todas as chapas. Cinco tentativas, cinco borrões. Sobraram pedaços bons.\n\nCom lâmina, nanquim e paciência, de cinco ruins faz-se um inteiro.\n\nErrei nos olhos, raspei demais. Em compensação, ouve uma folha cair. Convém ficar quieto quando ele passa.' },
   ],
   ala:[
     { id:'l1', w:'anselmo', r:['L'], title:'Livro do retratista, 1953', text:'Celeste faleceu às quatro da tarde. Às cinco fiz o último retrato.\n\nA chapa saiu perfeita. À noite ela piscou.\n\nDe manhã já estava amarelando.' },
     { id:'l2', w:'anselmo', r:['L', 'R'], title:'Livro do retratista, 1954', text:'Prata pede prata.\n\nPus ao lado dela o retrato de um órfão que ninguém procurava. O dele apagou. O dela ficou fresco como no dia.\n\nNinguém mais no asilo lembrava do menino. Nem do nome.' },
     { id:'l3', w:'regina', r:['K', 'S'], title:'Folha de missal', text:'Você já se olhou no espelho hoje?\n\nEu me olhei. Tinha a pia, tinha a porta, tinha a toalha.\n\nSe você está lendo isto e o relógio não anda, a foto já foi tirada.' },
-    { id:'l4', w:'joao', r:['M', 'T'], title:'Verso de uma foto rasgada', text:'mano se tu achou isso aqui presta atenção\n\neu não quero te pegar. quer dizer quero. mas é pra te levar de volta pra porta, longe dele\n\nminha luz ele não enxerga. cola em mim quando o passarinho cantar\n\ndesculpa o susto, eu tô plano' },
+    { id:'l4', w:'joao', r:['M', 'T'], title:'Verso de uma foto rasgada', text:'mano se tu achou isso aqui presta atenção\n\neu não quero te pegar. quer dizer quero. mas é pra te levar de volta pra porta, longe dele\n\nminha luz ele não enxerga. cola em mim quando o passarinho cantar\n\ndesculpa o susto, faz tempo que eu não falo com gente' },
     { id:'l5', w:'dirceu', r:['U', 'W'], title:'Instrução de projeção', text:'A porta do subsolo é uma foto de porta.\n\nSó abre quando projetam os três slides do dia em que foi fechada. Um tá comigo, um tá com a professora, um tá com a santa.\n\nNão me pergunta como. Eu só varro.' },
   ],
   foto:[
@@ -77,7 +78,7 @@ export const ENDINGS = {
   fuga:{ name:'Falta você', text:['Você atravessa o pátio com o negativo apertado na mão. O portão está aberto, a rua está molhada, o relógio anda.', 'Sua mãe abre a porta e olha para os dois lados da calçada.', '“Engraçado”, ela diz para dentro de casa. “Achei que tinham batido.”'], hint:'O negativo não basta. A imagem precisa se soltar.' },
   pose:{ name:'Pose', text:['O banquinho ainda está morno. “Queixo para cima”, diz o pano preto.', 'João Vitão pisca, dobra os joelhos, respira. Ele tem peso. Ele te olha como quem decora um rosto.', 'Toda semana ele muda você de parede, para pegar sol.'], hint:'Ele não queria trocar de lugar com ninguém.' },
   queimar:{ name:'Queimar', text:['Nitrato queima até debaixo d’água. As chapas estalam uma por uma, e em cada estalo alguém é esquecido pela última vez.', 'O Lambe-Lambe para no meio do estúdio com as pernas abertas, sem ninguém para fotografar.', 'Você sai. No bolso, um pedaço de papel do tamanho de uma mão, sem nada impresso.'], hint:'Havia mil novecentas e noventa e nove pessoas ali.' },
-  velar:{ name:'Velar a chapa', text:['A última tábua cai. Entra uma manhã inteira pela claraboia.', 'Nas paredes, os rostos voltam primeiro. Depois os nomes. Alguém ri: era a piada, vinte e sete anos atrasada.', 'Celeste amarela devagar, com o pai do lado, e dessa vez ele deixa.', 'Na calçada, um garoto de moletom estica os braços como quem acordou de mau jeito. “Mano”, ele diz, “que fome.”'], hint:'' },
+  velar:{ name:'Velar a chapa', text:['A última tábua cai. Entra uma manhã inteira pela claraboia.', 'Nas paredes, os rostos voltam primeiro. Depois os nomes. Alguém ri: era a piada, vinte e sete anos atrasada.', 'Celeste amarela devagar, com o pai do lado, e dessa vez ele deixa.', 'Na calçada, um garoto de camiseta branca estica os braços como quem acordou de mau jeito. “Mano”, ele diz, “que fome.”'], hint:'' },
 };
 export const LOST_FOTO = ['Agora são vinte e dois no lugar.', 'Fila do meio. Queixo para cima.'];
 // o número de exposições muda com a dificuldade: 4 no leve, 3 no normal, 2 no difícil
@@ -85,4 +86,4 @@ export const LOST = ['A última chapa ficou perfeita.', 'Você está bem nítido
 export const lostText = shots => `${['', 'Uma exposição', 'Duas exposições', 'Três exposições', 'Quatro exposições'][shots]}, bem parado. Agora você tem uma moldura, um prego e uma parede no corredor.`;
 export const shotSays = (n, of, foto) => n >= of ? (foto ? '“Falta só você.”' : '“Ficou perfeita.”') : (foto ? ['“Fica.”', '“Fica com a gente.”'] : ['“Ótima. Mais uma.”', '“Queixo para cima.”'])[(n - 1) % 2];
 export const TIPS_FOTO = ['Quem está na foto só anda quando ninguém olha.', 'Ande de costas quando houver um deles no corredor.', 'No escuro, só a lanterna acesa segura a turma.', 'Uma lâmpada de flash para todos eles por alguns segundos.'];
-export const TIPS = ['O passarinho canta uns dois segundos antes do clarão. Corra até ele acabar.', 'Quem corre sai borrado. Borrado não serve.', 'A lanterna acesa entrega você de longe.', 'Agachado, você quase não faz barulho.', 'João Vitão não abre portas: passa por baixo delas. O retratista abre.', 'Vermelho é escuridão para a máquina.', 'Uma lâmpada de flash cega qualquer um dos dois.', 'Os armários escondem, se ninguém viu você entrar.', 'Ligue um rádio e vá para o outro lado. A valsa chama os dois.', 'Quem está na foto só anda quando ninguém olha.', 'O mapa se desenha sozinho. Risco vermelho é porta trancada.'];
+export const TIPS = ['O passarinho canta uns dois segundos antes do clarão. Corra até ele acabar.', 'Quem corre sai borrado. Borrado não serve.', 'A lanterna acesa entrega você de longe.', 'Agachado, você quase não faz barulho.', 'João Vitão não abre portas: atravessa. O retratista abre.', 'Vermelho é escuridão para a máquina.', 'Uma lâmpada de flash atordoa qualquer um deles.', 'Os armários escondem, se ninguém viu você entrar.', 'Ligue um rádio e vá para o outro lado. A valsa chama todos eles.', 'O Retocado não enxerga, mas ouve tudo. Pare, ou ande agachado, até ele ir embora.', 'Quem está na foto só anda quando ninguém olha.', 'O mapa se desenha sozinho. Risco vermelho é porta trancada.'];
