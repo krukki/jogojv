@@ -70,6 +70,8 @@ node tests/navegador/som.cjs                 # os sons existem e nada estoura
 node tests/navegador/conforto.cjs            # ajustes, pausa e o que fica salvo
 node tests/navegador/menus.cjs               # menus só com teclado ou controle, e desistir de conectar
 node tests/navegador/historia.cjs 0 velar tudo # a história inteira numa partida só
+node tests/navegador/efeitos.cjs             # reflexos, luz volumétrica e PC fraco: ligar, desligar e trocar jogando
+node tests/navegador/fusivel.cjs             # convidado que perde a conexão volta e continua pegando fusível
 node tests/navegador/rede.cjs historia       # três pessoas numa sala: historia, versus ou infeccao, e o andar
 
 npm i --no-save @gltf-transform/core @gltf-transform/extensions meshoptimizer

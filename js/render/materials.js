@@ -49,12 +49,12 @@ jvW = modelMatrix*jvW; vWP = jvW.xyz; jvN = normalize(mat3(modelMatrix)*jvN);
   vLM = aLM; vT = normalize(normalMatrix*aT); vBt = normalize(cross(vNormal, vT)); vLow = aLow.rgb; vHigh = aHigh.rgb; vInfo = vec2(aLow.a, aHigh.a); vUvm = uv;
 #else
   #ifdef JV_CPU
-    vec3 a0 = uAmb[0], a1 = uAmb[1], a2 = uAmb[2];
+    vec3 a0 = jvN.y > 0. ? uAmb[0] : uAmb[1], a2 = uAmb[2];
   #else
     vec3 jp = jvW.xyz + jvN*.16; jp.xz = clamp(jp.xz, aBox.xy + .24, aBox.zw - .24);
-    vec3 a0 = jvProbe(jp, 0.), a1 = jvProbe(jp, 1.), a2 = jvProbe(jp, 2.);
+    vec3 a0 = jvProbe(jp, jvN.y > 0. ? 0. : 1.), a2 = jvProbe(jp, 2.);
   #endif
-  float jy = jvN.y; vAmb = mix(a2, jy > 0. ? a0 : a1, jy*jy);
+  float jy = jvN.y; vAmb = mix(a2, a0, jy*jy);
 #endif
 #ifdef JV_LAMP
   vLamp = aLamp;
@@ -123,6 +123,18 @@ float jvReach(int i, vec2 d){
   for (int k = -1; k <= 1; k++){ float t = texelFetch(tVis, ivec2(int(mod(a + float(k)*.8, ${VIS_W}.)), i), 0).r; s += smoothstep(-.02, .16 + r*.02, t + .1 - r); }
   return s/3.;
 }
+`;
+// PC fraco: a mesma luz com contas curtas (difusa simples e um brilho aproximado) no lugar das físicas
+const LEVE = `#include <lights_physical_pars_fragment>
+#ifdef JV_LEVE
+  void jvDireta(const in IncidentLight l, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in PhysicalMaterial m, inout ReflectedLight r){
+    vec3 e = saturate(dot(n, l.direction))*l.color; r.directDiffuse += e*RECIPROCAL_PI*m.diffuseColor; float a = m.roughness*m.roughness, k = saturate(dot(n, normalize(l.direction + v))), d = k*k*(a*a - 1.) + 1.; r.directSpecular += e*m.specularColor*min(a*a/(12.6*d*d), 8.); }
+  void jvReflete(const in vec3 rad, const in vec3 irr, const in vec3 ccr, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in PhysicalMaterial m, inout ReflectedLight r){ r.indirectSpecular += rad*m.specularColor; }
+  #undef RE_Direct
+  #define RE_Direct jvDireta
+  #undef RE_IndirectSpecular
+  #define RE_IndirectSpecular jvReflete
+#endif
 `;
 const LIGHTS = `
 #include <lights_fragment_begin>
@@ -195,7 +207,7 @@ export function patch(mat, LU, o = {}){
     if (o.metal) f = f.replace('#include <metalnessmap_fragment>', o.metal);
     if (o.normal) f = f.replace('#include <normal_fragment_maps>', o.normal);
     if (o.emit) f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + o.emit);
-    s.fragmentShader = f.replace('#include <lights_fragment_begin>', LIGHTS).replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor = vec4(jvLimpo(gl_FragColor.rgb), jvLimpo(gl_FragColor.aaa).r);');
+    s.fragmentShader = f.replace('#include <lights_physical_pars_fragment>', LEVE).replace('#include <lights_fragment_begin>', LIGHTS).replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor = vec4(jvLimpo(gl_FragColor.rgb), jvLimpo(gl_FragColor.aaa).r);');
   };
   mat.customProgramCacheKey = () => 'jv' + (o.key || '') + JSON.stringify(mat.defines);
   return mat;
@@ -284,7 +296,7 @@ export function propMaterial(LU, lib, name, defs = {}){
       ${k.weave ? 'float wv = sin(vUvp.x*900.)*sin(vUvp.y*900.); diffuseColor.rgb *= 1. + wv*.10; diffuseColor.rgb *= .8 + .4*n2.r;' : ''} }`;
   return patch(mat, LU, { key:'prop' + name, defines:defs, uniforms:uni, vpars:'varying vec2 vUvp;', vbegin:'vUvp = uv;', fpars:'varying vec2 vUvp;' + (S ? 'uniform sampler2D tC, tCn, tCa;' : ''),
     map:body, rough:'float roughnessFactor = clamp(gRough, .05, 1.);', metal:'float metalnessFactor = gMetal;',
-    normal:S ? `{ vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vUvp), s1 = dFdy(vUvp); vec3 q1p = cross(q1, normal), q0p = cross(normal, q0), T = q1p*s0.x + q0p*s1.x, B = q1p*s0.y + q0p*s1.y; float det = max(dot(T, T), dot(B, B)), sc = det == 0. ? 0. : inversesqrt(det); normal = normalize(T*gN.x*sc*.8 + B*gN.y*sc*.8 + normal*gN.z); }` : '',
+    normal:S && !MODO.leve ? `{ vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vUvp), s1 = dFdy(vUvp); vec3 q1p = cross(q1, normal), q0p = cross(normal, q0), T = q1p*s0.x + q0p*s1.x, B = q1p*s0.y + q0p*s1.y; float det = max(dot(T, T), dot(B, B)), sc = det == 0. ? 0. : inversesqrt(det); normal = normalize(T*gN.x*sc*.8 + B*gN.y*sc*.8 + normal*gN.z); }` : '',
     emit:k.sheen ? 'totalEmissiveRadiance += diffuseColor.rgb*pow(saturate(1. - abs(dot(normal, normalize(vViewPosition)))), 3.)*.25*vec3(jvLum(vAmb));' : '' });
 }
 export function picMaterial(LU, tex, o = {}){ return patch(new THREE.MeshStandardMaterial({ map:tex, vertexColors:true, roughness:o.rough ?? .55, side:o.side ?? THREE.FrontSide, transparent:!!o.alpha, alphaTest:o.alphaTest || 0, depthWrite:!o.alpha, polygonOffset:!!o.alpha, polygonOffsetFactor:-2, polygonOffsetUnits:-2 }), LU, { key:'pic' + (o.key || ''), defines:o.defs || {}, map:o.map, uniforms:o.uniforms, fpars:o.fpars, emit:o.emit }); }
@@ -306,7 +318,10 @@ export function puddleMaterial(LU, tex){
        pocaR = mix(alb*L*2.8, cR*2.6, kR)*F; gRough = .06; gOcc = 1.; diffuseColor = vec4(vec3(.012, .011, .009), max(pocaA*.80, borda*.30)); }`,
     rough:'float roughnessFactor = mix(.75, .05, pocaA);', normal:'normal = normalize(mix(normal, normalize((viewMatrix*vec4(N0, 0.)).xyz), pocaA));'.replace('N0', 'vec3((texture2D(tNoise, vWP.xz*.9 + uTime*.003).rg - .5)*.03, 1.).xzy'), emit:'totalEmissiveRadiance += pocaR*pocaA/max(diffuseColor.a, .05);' });
 }
-export function glbMaterial(LU, src){ const m = src.clone(); m.envMapIntensity = 0; if (m.transparent) m.roughness *= .2; /* vidro: um brilho pequeno, não a chapa inteira branca */ return patch(m, LU, { key:'glb', rough:'#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor, .08, 1.);' }); }
+export function glbMaterial(LU, src){ const m = src.clone(); m.envMapIntensity = 0;
+  // vidro que refrata obriga a placa a desenhar a sala inteira de novo por causa de um reloginho: aqui ele é só transparente
+  if (m.transmission > 0){ m.transmission = 0; if (!m.transparent){ m.transparent = true; m.opacity = .3; m.depthWrite = false; } }
+  if (m.transparent) m.roughness *= .2; /* vidro: um brilho pequeno, não a chapa inteira branca */ return patch(m, LU, { key:'glb', rough:'#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor, .08, 1.);' }); }
 export function lampMaterial(LU, uEm){ return patch(new THREE.MeshStandardMaterial({ color:0x999488, roughness:.3 }), LU, { key:'lamp', defines:{ JV_LAMP:1 }, uniforms:{ uEm }, fpars:'uniform vec3 uEm[6];', emit:'totalEmissiveRadiance += uEm[int(vLamp + .5)];' }); }
 /* ---------- vidro das janelas: noite, chuva e relâmpago lá fora ---------- */
 export function glassMaterial(LU){

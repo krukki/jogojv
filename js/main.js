@@ -22,7 +22,8 @@ let placa; const autoQ = () => { if (mobile) return navigator.hardwareConcurrenc
   if (placa == null){ placa = ''; try { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'); placa = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); } catch {} }
   const n = nivelDaPlaca(placa), i = NIVEIS.indexOf(n); return NIVEIS[Math.max(0, i - (i > 0 && (navigator.hardwareConcurrency || 8) <= 2 ? 1 : 0))]; };
 const wantQ = () => { const q = new URLSearchParams(location.search).get('q') || store.opts.quality; return QUALITY[q] ? q : store.autoQ || autoQ(); };
-const ajeita = R => { const o = store.opts; R.setFov(o.fov); R.post.u.gamma.value = o.gamma; R.corte = !!store.corte; R.efeitos(o.neb, o.refl); return R; };
+const ajeita = R => { const o = store.opts; R.setFov(o.fov); R.post.u.gamma.value = o.gamma; R.corte = !!store.corte; R.efeitos(o.neb, o.refl);
+  R.gl.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); if (R === G.R && G.state === 'play') saveRun(); }); return R; };
 function newRenderer(){ return ajeita(G.R = new Renderer($('c'), wantQ())); }
 
 /* ---------- telas ---------- */
@@ -246,7 +247,7 @@ function effects(dt){ const u = G.R.post.u, f = G.fx; f.white = Math.max(0, f.wh
 // quanto cada quadro está demorando: primeiro saem reflexo e luz volumétrica, depois cai a resolução, e no próximo andar a qualidade
 const perf = { n:0, s:0, bad:0, luxo:0 };
 function pace(ms){
-  if (ms > 1500 || document.hidden) return; perf.s += Math.min(ms, 500); if (++perf.n < 45 && (perf.s < 2000 || perf.n < 5)) return; const a = perf.s/perf.n, R = G.R; perf.n = perf.s = 0; if (window.G?.fixo) return; const piso = R.q.dyn;
+  if (ms > 1500 || document.hidden || G.state === 'play' && G.t < 4) return; perf.s += Math.min(ms, 500); if (++perf.n < 45 && (perf.s < 2000 || perf.n < 5)) return; const a = perf.s/perf.n, R = G.R; perf.n = perf.s = 0; if (window.G?.fixo) return; const piso = R.q.dyn;
   if (a > 26 && (R.post.comVol || R.post.comSsr)){ if (++perf.luxo > 1 || a > 45){ perf.luxo = 0; store.corte = R.corte = true; save(); R.efeitos(...R.quer); U.toast('Desliguei reflexos e luz volumétrica para o jogo correr melhor.'); } return; } perf.luxo = 0;
   if (a > 21 && R.dyn > piso){ R.dyn = Math.max(piso, R.dyn*(a > 45 ? .6 : a > 32 ? .78 : .88)); R.resize(); } else if (a < 13 && R.dyn < 1){ R.dyn = Math.min(1, R.dyn*1.08); R.resize(); }
   if (a > 34 && R.dyn <= piso){ const i = NIVEIS.indexOf(R.qName); if (++perf.bad > 3 && i > 0 && !store.opts.quality){ perf.bad = -99; store.autoQ = NIVEIS[a > 70 ? 0 : i - 1]; save(); U.toast('Seu aparelho está sofrendo. O próximo andar vem mais leve.'); } }
@@ -272,4 +273,4 @@ function roundEnd(v){ hideGame(); const S = G.sim, me = G.me, jw = v.r === 'joao
 /* ---------- ligar ---------- */
 (async () => {
   I.fit(); if (!document.createElement('canvas').getContext('webgl2')){ U.card('<h2>Sem placa de vídeo</h2><p>Este navegador não abre jogos 3D (WebGL 2). Tente o Chrome, o Edge, o Firefox ou o Safari atualizados.</p>'); return; }
-  U.card(`<h2>João Vitão</h2><div class="bar"><i></i></div>`); snd.vol = store.opts.vol; document.body.classList.toggle('letrao', store.opts.big); const R = newRenderer(); R.gl.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); if (G.state === 'play') saveRun(); }); await R.init(); U.loading(null, .3); G.state = 'menu'; await menuScene(); requestAnimationFrame(loop); if (new URLSearchParams(location.search).has('sala')) netMenu(); else title(); G.pronto = true; if (teste !== 'rede') fabrica().catch(e => console.warn('sem som:', e)); })().catch(e => { console.error(e); G.err = e; U.card('<h2>Não abriu</h2><p>Alguma coisa não carregou. Recarregue a página. Se continuar, troque a qualidade ou o navegador.</p>'); });
+  U.card(`<h2>João Vitão</h2><div class="bar"><i></i></div>`); snd.vol = store.opts.vol; document.body.classList.toggle('letrao', store.opts.big); const R = newRenderer(); await R.init(); U.loading(null, .3); G.state = 'menu'; await menuScene(); requestAnimationFrame(loop); if (new URLSearchParams(location.search).has('sala')) netMenu(); else title(); G.pronto = true; if (teste !== 'rede') fabrica().catch(e => console.warn('sem som:', e)); })().catch(e => { console.error(e); G.err = e; U.card('<h2>Não abriu</h2><p>Alguma coisa não carregou. Recarregue a página. Se continuar, troque a qualidade ou o navegador.</p>'); });
