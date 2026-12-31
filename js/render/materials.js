@@ -318,7 +318,7 @@ export function puddleMaterial(LU, tex){
        pocaR = mix(alb*L*2.8, cR*2.6, kR)*F; gRough = .06; gOcc = 1.; diffuseColor = vec4(vec3(.012, .011, .009), max(pocaA*.80, borda*.30)); }`,
     rough:'float roughnessFactor = mix(.75, .05, pocaA);', normal:'normal = normalize(mix(normal, normalize((viewMatrix*vec4(N0, 0.)).xyz), pocaA));'.replace('N0', 'vec3((texture2D(tNoise, vWP.xz*.9 + uTime*.003).rg - .5)*.03, 1.).xzy'), emit:'totalEmissiveRadiance += pocaR*pocaA/max(diffuseColor.a, .05);' });
 }
-export function glbMaterial(LU, src){ const m = src.clone(); m.envMapIntensity = 0;
+export function glbMaterial(LU, src){ const m = src.clone(); m.envMapIntensity = 0; if (MODO.leve) m.normalMap = null;
   // vidro que refrata obriga a placa a desenhar a sala inteira de novo por causa de um reloginho: aqui ele é só transparente
   if (m.transmission > 0){ m.transmission = 0; if (!m.transparent){ m.transparent = true; m.opacity = .3; m.depthWrite = false; } }
   if (m.transparent) m.roughness *= .2; /* vidro: um brilho pequeno, não a chapa inteira branca */ return patch(m, LU, { key:'glb', rough:'#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor, .08, 1.);' }); }

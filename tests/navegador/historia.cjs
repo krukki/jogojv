@@ -7,7 +7,7 @@ const { arquivos, navegador } = require('./servidor.cjs'); const andar = +proces
   try {
     const c = await b.newContext({ viewport:{ width:320, height:180 } }), p = await c.newPage(); p.on('pageerror', e => erros.push(e.stack || String(e))); p.on('console', m => m.type() === 'error' && erros.push(m.text())); p.on('response', r => r.status() >= 400 && erros.push(r.status() + ' ' + r.url()));
     const paginas = final === 'velar' ? ['t1', 't2', 't3', 't4', 't5', 'a1', 'a2', 'a3', 'a4', 'a5', 'l1', 'l2', 'f1', 'f2'] : []; const salvo = { opts:{}, run:{ floor:andar, level:'normal', seed:1000 + andar, kept:paginas, filter:andar > 1 ? 1 : 0, bulbs:1, stats:{ t:0, joao:0, shots:0, blur:0 } } };
-    await c.addInitScript(`localStorage['nao-se-mexa'] || (localStorage['nao-se-mexa'] = ${JSON.stringify(JSON.stringify(salvo))})`); await p.goto(s.url + '?teste=leve&q=baixa'); await p.waitForFunction('window.G && (G.pronto || G.err)', null, { timeout:40000 });
+    await c.addInitScript(`localStorage['nao-se-mexa'] || (localStorage['nao-se-mexa'] = ${JSON.stringify(JSON.stringify(salvo))})`); await p.goto(s.url + '?teste=leve&q=' + (process.env.Q || 'baixa')); await p.waitForFunction('window.G && (G.pronto || G.err)', null, { timeout:40000 });
     await p.evaluate("(async () => { G.semfoco = 1; G.fixo = 1; window.R = await import('/tools/robo.js'); document.querySelector('[data-go=cont]').click(); })()"); let visto = '';
     while (Date.now() - T < LIMITE){
       const [st, ui, fl] = await p.evaluate('[G.state, G.ui, G.run?.floor]'); if (st + fl !== visto) console.log(seg(), visto = st + fl); if (await p.evaluate('!!G.err')) throw new Error(await p.evaluate('G.err.stack || G.err.message'));
