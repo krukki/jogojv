@@ -16,3 +16,15 @@ export function makeRng(a){
   return f;
 }
 export const hashStr = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+// por onde começar a qualidade, pelo nome que o navegador dá à placa de vídeo
+export function nivelDaPlaca(nome){
+  const s = String(nome).toLowerCase(), n = +(s.match(/(?:gtx|rtx|gt|geforce|mx|rx|hd)\D{0,8}(\d{3,4})/)?.[1] || 0);
+  if (/swiftshader|llvmpipe|softpipe|software|basic render/.test(s)) return 'minima';
+  if (/intel/.test(s)) return /arc/.test(s) ? 'alta' : /iris/.test(s) ? 'media' : /uhd/.test(s) ? 'baixa' : 'minima';
+  if (/rtx|quadro rtx|apple/.test(s)) return 'alta';
+  if (/gtx/.test(s)) return n >= 1050 || n >= 960 && n < 1000 ? 'alta' : 'media';
+  if (/geforce|nvidia/.test(s)) return /mx/.test(s) ? 'media' : 'baixa';
+  if (/radeon|amd|ati /.test(s)) return /\brx\b/.test(s) ? 'alta' : /vega|graphics|\br9\b|pro/.test(s) && !/\br[2-7]\b|\bhd\b/.test(s) ? 'media' : /\br7\b/.test(s) ? 'baixa' : 'minima';
+  if (/adreno|mali|powervr/.test(s)) return 'baixa';
+  return 'media';
+}

@@ -1,7 +1,7 @@
 /* Mobília: um modelo por tipo de sala. put() recusa o que não cabe, então aqui dá para ser generoso.
    Medidas em metros; frente dos modelos = +z. */
 import { DIMS } from './modeldims.js';
-import { PDIMS } from './propdims.js';
+import { PDIMS, CABINE } from './propdims.js';
 import { FACING, T2 } from './plan.js';
 
 const PI = Math.PI;
@@ -37,12 +37,19 @@ export function furnish(F, put, rng, keep){
     spot(p, .55, .05); if (rng() < .5) on(p, 'desk_lamp_arm_01', -.78, -.15, { rot:R(-.6, .6) }); if (rng() < .7) on(p, 'office_notepads', 0, .05, { scale:.55, rot:R(-.3, .3) }); if (rng() < .3) on(p, 'potted_plant_04', .85, -.25); return p; };
   const papers = (r, n) => { const w = r.box.x1 - r.box.x0, d = r.box.z1 - r.box.z0; for (let k = 0; k < n; k++) floorDecal(r, R(.5, w - .5), R(.5, d - .5), .3, .42, 'paper'); };
   const stains = (r, n) => { const w = r.box.x1 - r.box.x0, d = r.box.z1 - r.box.z0; for (let k = 0; k < n; k++){ const s = R(.8, 2.4); floorDecal(r, R(1, w - 1), R(1, d - 1), s, s, 'puddle'); } };
-  const leaks = r => { for (const s of 'NSEW') if (rng() < .7){ const L = wallLen(r, s); decal(r, s, R(1, L - 1), r.h - 1.1, R(1.2, 2.4), 2.2, 'leak'); } };
+  // escorrido: nunca atravessado num vão de porta ou janela
+  const leaks = r => { for (const s of 'NSEW') if (rng() < .7){ const L = wallLen(r, s), at = R(1, L - 1), w = R(1.2, 2.4); for (const k of [1, .75, .55]){ const u = livre(r, s, at, w*k); if (u != null){ decal(r, s, u, r.h - 1.1, w*k, 2.2, 'leak'); break; } } } };
   const photos = (r, side, from, to, y = 1.75, step = 1.25) => { for (let u = from; u <= to; u += step) if (rng() < .82) hang(r, side, u, 'photo', y + R(-.02, .02), { tiltZ:rng() < .2 ? R(-.16, .16) : R(-.015, .015), data:{ n:rng.int(0, 7) } }); };
 
   // lugar livre na parede para um mural de largura w, o mais perto possível de `at` (sem tapar porta nem janela, nem armário)
   const livre = (r, side, at, w, cheio = []) => { const L = wallLen(r, side), s = MI ? lado(side) : side, hz = s === 'N' || s === 'S', q = r.box, line = s === 'N' ? q.z0 : s === 'S' ? q.z1 : s === 'W' ? q.x0 : q.x1, o0 = hz ? q.x0 : q.z0, vao = [...F.doors, ...F.windows].filter(o => o.axis === (hz ? 'z' : 'x') && o.line === line).map(o => MI && hz ? [L - (o.u1 - o0), L - (o.u0 - o0)] : [o.u0 - o0, o.u1 - o0]).concat(cheio), ok = u => u - w/2 > .1 && u + w/2 < L - .1 && !vao.some(([a, b]) => u + w/2 > a - .12 && u - w/2 < b + .12); for (let d = 0; d < L; d += .1) for (const u of [at - d, at + d]) if (ok(u)) return u; return null; };
 
+  // frente de uma cabine de banheiro, de z0 a z1, com a porta aberta em `a` (para dentro). Só batente e porta barram a passagem
+  function cabine(r, x, z0, z1, a){
+    const l = z1 - z0, p = free(r, x, (z0 + z1)/2, 'cabine', PI/2, { solid:false, data:{ l:+l.toFixed(3), a } }); if (!p) return;
+    const c = Math.cos(p.rot), n = Math.sin(p.rot), cx = (u0, u1, v0, v1) => { const X = [u0, u1].flatMap(u => [v0, v1].map(v => p.x + u*c + v*n)), Z = [u0, u1].flatMap(u => [v0, v1].map(v => p.z - u*n + v*c)); F.colliders.push({ x0:Math.min(...X), x1:Math.max(...X), z0:Math.min(...Z), z1:Math.max(...Z), y0:.12, y1:2, prop:p }); };
+    const h = l/2, w = CABINE; cx(-h, -w/2, -.02, .02); cx(w/2, h, -.02, .02); if (a < .5) cx(-w/2, w/2, -.08, .02); else cx(-w/2 - .02, -w/2 + Math.cos(a)*w, -Math.sin(a)*w, 0);
+  }
   const T = {
     classroom(r){
       const f = r.front, horiz = f === 'W' || f === 'E', q = r.box, D = horiz ? q.x1 - q.x0 : q.z1 - q.z0, L = wallLen(r, f), s = f === 'W' || f === 'N' ? 1 : -1;
@@ -102,7 +109,8 @@ export function furnish(F, put, rng, keep){
       const big = r.box.x1 - r.box.x0 >= 5, L = r.box.x1 - r.box.x0, D = r.box.z1 - r.box.z0;
       if (big){
         wall(r, 'E', D/2 + .3, 'sinks'); hang(r, 'E', D/2 + .3, 'mirror');
-        for (let k = 0; k < 4; k++){ const z = .75 + k*1.12; if (z > D - 1.5) break; wall(r, 'W', z, 'toilet'); free(r, .85, z + .56, 'partition', PI/2); free(r, 1.62, z - .2, 'stalldoor', PI/2 + R(.3, 1.2)); }
+        // cabines: divisória, batentes, travessa e porta com dobradiça. A frente encosta nas duas divisórias (ou na parede)
+        for (let k = 0; k < 4; k++){ const z = .75 + k*1.12; if (z > D - 1.5) break; wall(r, 'W', z, 'toilet'); free(r, .85, z + .56, 'partition', PI/2); const v = R(.3, 1.2), a = v < .55 ? .1 : v < .85 ? 1.2 : 1.42; cabine(r, 1.525, k ? z - .5425 : T2, z + .5425, a); }
         F.spots.push({ x:MI ? r.box.x0 + .4 : r.box.x1 - .4, y:.89, z:r.box.z0 + D/2 - .075, room:r.k });
       } else { wall(r, 'W', 3, 'sink1'); hang(r, 'W', 3, 'mirror1'); wall(r, 'S', .8, 'toilet'); wall(r, 'S', 2.4, 'metal_stool_01', { spot:{} }); }
       stains(r, 3); leaks(r); free(r, L - .8, D - .9, 'WetFloorSign_01', .7);
@@ -269,6 +277,34 @@ export function furnish(F, put, rng, keep){
   for (const r of F.rooms) if (r.type.startsWith('stair')) T[r.type](r);
   corredores();
   for (const r of F.rooms) if (!r.type.startsWith('stair')) T[r.type](r);
+  detalhes();
+
+  // miudezas de prédio de verdade. Nada aqui sorteia: o resto da mobília continua onde estava
+  function detalhes(){
+    const cheio = (x0, x1, z0, z1, y0, y1) => F.props.some(p => x1 > p.box.x0 && x0 < p.box.x1 && z1 > p.box.z0 && z0 < p.box.z1 && y1 > p.box.y0 && y0 < p.box.y1);
+    // na parede, no ponto u ao longo dela: só se houver parede inteira atrás e nada na frente
+    const parede = (r, ax, line, side, u, w, y, h, m, o = {}) => { const z = ax === 'z', g = line + side*T2, c0 = Math.min(g, g + side*.24), c1 = Math.max(g, g + side*.24), a = u - w/2 - .03, b = u + w/2 + .03, no = (uu, l) => z ? F.roomOf(uu, l) : F.roomOf(l, uu);
+      if ([a - .1, u, b + .1].some(q => no(q, line + side*.3) !== r || (no(q, line - side*.3) === r))) return null;
+      if ([...F.doors, ...F.windows].some(d => d.axis === ax && d.line === line && b > d.u0 - .1 && a < d.u1 + .1 && y + h/2 > (d.y0 || 0) && y - h/2 < (d.y1 ?? d.h + .1))) return null;
+      if (z ? cheio(a, b, c0, c1, y - h/2, y + h/2) : cheio(c0, c1, a, b, y - h/2, y + h/2)) return null;
+      return put(m, z ? u : g + side*.002, z ? g + side*.002 : u, FACING[z ? (side > 0 ? 'N' : 'S') : side > 0 ? 'W' : 'E'], { room:r.k, solid:false, y, ...o }); };
+    // interruptor do lado do trinco de uma porta de cada sala, tomada no pé da mesma parede
+    for (const r of F.rooms){ if (r.sky || r.wall === 'branco') continue; let ok = false;
+      for (const d of F.doors){ if (ok || (d.a !== r.k && d.b !== r.k)) continue; const z = d.axis === 'z', side = (z ? F.roomOf(d.x, d.z + .3) : F.roomOf(d.x + .3, d.z)) === r ? 1 : -1;
+        for (const u of [d.u1 + .24, d.u0 - .24]) if (!ok && parede(r, d.axis, d.line, side, u, .09, 1.14, .13, 'interruptor')){ ok = true; parede(r, d.axis, d.line, side, u + (u > d.x + d.z - d.line ? .5 : -.5), .09, .32, .13, 'tomada'); } } }
+    // ventilador de teto: nas salas de aula e onde se senta muita gente, longe das lâmpadas
+    for (const r of F.rooms) if (['classroom', 'office', 'teachers', 'canteen', 'reading'].includes(r.type) && r.h < 4) for (const q of r.r){ const n = Math.max(1, Math.round(Math.max(q[2], q[3])/6)); for (let k = 0; k < n; k++){ const lon = q[2] >= q[3], x = q[0] + (lon ? q[2]*(k + .5)/n : q[2]/2), z = q[1] + (lon ? q[3]/2 : q[3]*(k + .5)/n); let best = null;
+        for (const [dx, dz] of [[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3], [1.5, 1.5], [-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5]]) if (!best && x + dx > q[0] + 1 && x + dx < q[0] + q[2] - 1 && z + dz > q[1] + 1 && z + dz < q[1] + q[3] - 1 && !F.lamps.some(l => Math.hypot(l.x - x - dx, l.z - z - dz) < 1.45)) best = [x + dx, z + dz];
+        if (best) put('ceiling_fan', best[0], best[1], .4 + k*1.1, { room:r.k, solid:false, y:r.h - .004 }); } }
+    // extintor com a placa em cima, nos corredores
+    for (const r of F.rooms) if (r.type === 'corridor') for (const q of r.r) for (const [ax, line, side, a, b] of [['z', q[1], 1, q[0], q[0] + q[2]], ['x', q[0], 1, q[1], q[1] + q[3]]]){ if (b - a < 6) continue; let last = -99; for (let u = a + 2; u < b - 1; u += .25) if (u - last > 15 && parede(r, ax, line, side, u, .3, .95, 1.6, 'extintor')) last = u; }
+    // lixeira num canto livre, perto da porta
+    for (const r of F.rooms) if (['classroom', 'office', 'teachers', 'bathroom', 'canteen', 'principal'].includes(r.type)){ const q = r.r[0], g = .34; for (const [x, z] of [[q[0] + q[2] - g, q[1] + g], [q[0] + g, q[1] + q[3] - g], [q[0] + q[2] - g, q[1] + q[3] - g], [q[0] + g, q[1] + g]]) if (F.roomOf(x, z) === r && !cheio(x - .2, x + .2, z - .2, z + .2, 0, 1) && !F.doors.some(d => Math.hypot(d.x - x, d.z - z) < d.w/2 + .75) && put('lixeira', x, z, x + z, { room:r.k })) break; }
+    // banheiro: papel em cada cabine, toalha e sabonete perto da pia, ralo no meio do piso
+    for (const r of F.rooms) if (r.type === 'bathroom'){ const s1 = MI ? -1 : 1; for (const p of F.props.filter(p => p.room === r.k && p.model === 'partition')) put('papelhig', p.x - s1*.12, p.z - .021, PI, { room:r.k, solid:false, y:.72 });
+      for (const p of F.props.filter(p => p.room === r.k && (p.model === 'sinks' || p.model === 'sink1'))){ const c = Math.cos(p.rot), n = Math.sin(p.rot), ax = Math.abs(n) > .5 ? 'x' : 'z', side = ax === 'x' ? Math.sign(n) : Math.sign(c), line = Math.round(ax === 'x' ? p.x - side*.3 : p.z - side*.3), h = p.model === 'sinks' ? 1.5 : .62, u = ax === 'x' ? p.z : p.x; for (const e of [1, -1]) if (parede(r, ax, line, side, u + e*h, .3, 1.35, .4, 'toalheiro')) break; for (const e of [-1, 1]) if (parede(r, ax, line, side, u + e*(h - .1), .12, 1.2, .24, 'saboneteira')) break; }
+      const q = r.r[0]; put('ralo', q[0] + q[2]/2 + s1*.35, q[1] + q[3]/2, 0, { room:r.k, solid:false }); }
+  }
 
   // corredores: armários, bebedouros, murais e retratos de turma, andar por andar
   function corredores(){

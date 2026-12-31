@@ -4,9 +4,9 @@ import { Sim, PARTS, SPEED, movePlayer } from './sim.js';
 import { FLOORS } from './floors.js';
 import { lineOfSight, resolveCircle, groundAt } from './plan.js';
 import { INTRO, GOALS, JOAO_SAYS, ENDINGS, ITEM_NAMES, KEY_NAMES, TIPS, LOST, LOST_FOTO, TIPS_FOTO, lostText, shotSays, NOTE_TOTAL, TRUE_NEED } from './story.js';
-import { clamp, lerp, damp, smooth, angDiff } from './util.js';
+import { clamp, lerp, damp, smooth, angDiff, nivelDaPlaca } from './util.js';
 import { Snd, fabrica } from './audio.js';
-import { store, save } from './save.js';
+import { store, save, NIVEIS } from './save.js';
 import * as U from './ui.js';
 import * as I from './input.js';
 import { Net } from './net.js';
@@ -17,15 +17,19 @@ if (teste === 'rede') G.parado = 1;
 const net = G.net = new Net(G);
 
 /* ---------- qualidade ---------- */
-const mobile = matchMedia('(pointer:coarse)').matches; const autoQ = () => mobile ? (navigator.hardwareConcurrency >= 8 && devicePixelRatio >= 2 ? 'media' : 'baixa') : 'alta';
+const mobile = matchMedia('(pointer:coarse)').matches; // no computador, o nome da placa de vídeo diz por onde começar. Sem placa nenhuma, ou com vídeo integrado antigo, já começa leve
+let placa; const autoQ = () => { if (mobile) return navigator.hardwareConcurrency >= 8 && devicePixelRatio >= 2 ? 'media' : 'baixa';
+  if (placa == null){ placa = ''; try { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'); placa = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); } catch {} }
+  const n = nivelDaPlaca(placa), i = NIVEIS.indexOf(n); return NIVEIS[Math.max(0, i - (i > 0 && (navigator.hardwareConcurrency || 8) <= 2 ? 1 : 0))]; };
 const wantQ = () => { const q = new URLSearchParams(location.search).get('q') || store.opts.quality; return QUALITY[q] ? q : store.autoQ || autoQ(); };
-function newRenderer(){ const old = $('c'); const R = G.R = new Renderer(old, wantQ()); R.setFov(store.opts.fov); R.post.u.gamma.value = store.opts.gamma; return R; }
+const ajeita = R => { const o = store.opts; R.setFov(o.fov); R.post.u.gamma.value = o.gamma; R.corte = !!store.corte; R.efeitos(o.neb, o.refl); return R; };
+function newRenderer(){ return ajeita(G.R = new Renderer($('c'), wantQ())); }
 
 /* ---------- telas ---------- */
 const playing = () => G.state === 'play' && !G.ui;
 function title(){ G.ui = 'title'; G.state = 'menu'; U.title(k => ({ cont:() => resume(), novo:() => U.level(l => begin(l), title), online:() => netMenu(), paginas:() => journal(title), ajustes:() => U.options(applyOpt, title), ajuda:() => U.help(title, I.temControle()), creditos:() => U.credits(title) })[k]()); }
 const journal = back => { const kept = [...new Set([...store.pages, ...(G.sim ? G.sim.kept : [])])]; U.journal(kept, back, id => { const fecha = () => { G.key = null; journal(back); }; U.note(id, fecha); G.key = k => { if (['e', 'E', 'Enter', 'Escape', ' '].includes(k)){ fecha(); return true; } }; }); };
-function applyOpt(k){ const o = store.opts, R = G.R; if (k === 'vol') snd.setVol(o.vol); if (k === 'gamma') R.post.u.gamma.value = o.gamma; if (k === 'fov') R.setFov(o.fov); if (k === 'big') document.body.classList.toggle('letrao', o.big); if (k === 'quality'){ store.autoQ = ''; save(); U.toast('A qualidade muda no próximo andar.'); } }
+function applyOpt(k){ const o = store.opts, R = G.R; if (k === 'vol') snd.setVol(o.vol); if (k === 'gamma') R.post.u.gamma.value = o.gamma; if (k === 'fov') R.setFov(o.fov); if (k === 'big') document.body.classList.toggle('letrao', o.big); if (k === 'refl' || k === 'neb'){ delete store.corte; save(); R.corte = false; R.efeitos(o.neb, o.refl); if (o[k] && !R.q.ssr) U.toast('Na qualidade de agora isso fica desligado. Aparece da Média para cima.'); } if (k === 'quality'){ store.autoQ = ''; delete store.corte; save(); U.toast('A qualidade muda no próximo andar.'); } }
 function openMap(back){ const S = G.sim, me = G.me, F = S.F; G.ui = 'mapa'; I.unlock(); I.reset(); snd.play('pagina', { vol:.6 }); U.map(F, { big:document.body.classList.contains('touch'), seen:G.seen, x:me.x, z:me.z, yaw:me.yaw, room:F.roomOf(me.x, me.z)?.k, done:F.device && S.flags[F.device.id], mates:me.role === 'joao' ? [] : [...S.players.values()].filter(p => p !== me && !p.gone && p.role !== 'joao') }, back); }
 function openPause(){ if (G.state !== 'play' || G.ui === 'pause') return; G.ui = 'pause'; I.unlock(); I.reset(); if (!net.on) snd.suspend(true); U.pause(k => ({ volta:closeUI, mapa:() => openMap(backPause), paginas:() => journal(backPause), ajustes:() => U.options(applyOpt, backPause), ajuda:() => U.help(backPause, I.temControle()), sair:quit })[k](), net.on, U.goalNow()); }
 const backPause = () => { G.ui = ''; openPause(); };
@@ -51,7 +55,7 @@ next.off = () => { clearTimeout(next.t); $('card').onclick = null; G.key = null;
 const cardWait = ms => Promise.race([wait(ms), next()]).then(() => next.off());
 
 export async function startFloor(o = {}){
-  const r = G.run, def = FLOORS[r.floor], R = G.R; G.state = 'load'; G.ui = 'load'; G.menu = null; G.key = null; hideGame(); snd.stopLoops(); snd.muffle(20000); U.close(); U.loading({ name:def.name, epi:def.epigraph, tip:TIPS[(Math.random()*TIPS.length) | 0] }, 0); const t0 = performance.now(); if (G.R.qName !== wantQ() && !net.on) rebuildRenderer();
+  const r = G.run, def = FLOORS[r.floor], R = G.R; G.state = 'load'; G.ui = 'load'; G.menu = null; G.key = null; hideGame(); snd.stopLoops(); snd.muffle(20000); U.close(); U.loading({ name:def.name, epi:def.epigraph, tip:TIPS[(Math.random()*TIPS.length) | 0] }, 0); const t0 = performance.now(); if (G.R.qName !== wantQ()) rebuildRenderer();
   const S = new Sim({ floor:r.floor, seed:(r.seed + r.floor*7919 + (r.tries || 0)*104729) >>> 0, level:r.level, kept:r.kept, mode:r.mode || 'historia', guest:net.on && !net.host, time:r.time });
   if (r.filter) S.inv.filter = 1; const list = net.on ? net.players : [{ id:'h', name:'', color:'#e2b04a' }]; for (const p of list) S.addPlayer(p.id, { name:p.name, color:p.color, role:r.joao?.includes(p.id) ? 'joao' : 'aluno' });
   await G.R.loadFloor(S.F, p => U.loading(null, p*.85)); G.sim = S; G.my = net.on ? net.id : 'h'; const me = G.me = S.players.get(G.my); Object.assign(me, { stam:1, vx:0, vz:0, bat:r.floor ? .85 : 1, bulbs:r.bulbs ?? 1, eye:1.62, bob:0, stride:0, red:false, light:me.role !== 'joao' && !def.day, pitch:0, peak:0 }); if (me.role === 'joao'){ const [a, b] = S.hiddenFrom ? S.hiddenFrom({ x:me.x, z:me.z }) : [me.x, me.z]; if (net.host || !net.on){ me.x = a; me.z = b; } else { me.x = a; me.z = b; } }
@@ -65,7 +69,7 @@ export async function startFloor(o = {}){
 const R2 = () => G.R;
 // na fotografia o dia acaba conforme a foto se completa; depois da moldura sobra a claridade do recorte
 function dia(ja){ const S = G.sim, R = G.R; if (!S?.F.def.day) return; R.dayWant = S.flags.mural ? .10 : [1, .68, .44, .28][Math.min(3, S.pedacos)]; if (ja) R.day = R.dayWant; if (R.view?.gente) R.view.gente.aceso = !!S.flags.mural; }
-function rebuildRenderer(){ const c = $('c'), n = c.cloneNode(); const photo = G.R.photo; try { G.R.gl.dispose(); G.R.gl.forceContextLoss(); } catch {} c.replaceWith(n); G.R = new Renderer(n, wantQ()); G.R.photo = photo; G.R.setFov(store.opts.fov); G.R.post.u.gamma.value = store.opts.gamma; }
+function rebuildRenderer(){ const c = $('c'), n = c.cloneNode(); const photo = G.R.photo; try { G.R.gl.dispose(); G.R.gl.forceContextLoss(); } catch {} c.replaceWith(n); G.R = new Renderer(n, wantQ()); G.R.photo = photo; ajeita(G.R); }
 function sync(){ const S = G.sim; G.R.items.sync(S.items, S.placed, S.F.device); if (S.flags.projector) G.R.items.projector(true); dia(); const L = PARTS; const me = G.me; U.bag([...(S.inv.key.length ? [['key', S.inv.key.length]] : []), ...L.filter(k => S.inv[k]).map(k => [k, S.inv[k]]), ...(S.inv.filter ? [['filter', 1, me.red]] : []), ...(me.bulbs ? [['bulb', me.bulbs]] : [])]); }
 
 /* ---------- pedidos: quem hospeda resolve na hora; convidado manda pela rede ---------- */
@@ -239,7 +243,14 @@ const fx_ring = () => G.fx.ring > .05 ? lerp(20000, 700, Math.min(1, G.fx.ring))
 function effects(dt){ const u = G.R.post.u, f = G.fx; f.white = Math.max(0, f.white - dt*(f.white > 1 ? 1.4 : 1.05)); f.develop = Math.min(1, f.develop + dt*(G.dead ? .02 : .42)); f.shake = damp(f.shake, 0, 4, dt); f.blur = damp(f.blur, 0, 2.4, dt); f.ring = damp(f.ring, 0, .8, dt); const F = G.sim.F, hid = G.me.hidden >= 0, sala = F.def.day && F.roomOf(G.me.x, G.me.z); // o olho se acostuma: com o escuro do armário e, de dia, com a sombra de dentro do prédio
   u.expo.value = damp(u.expo.value, hid ? 3 : sala && !G.sim.flags.mural && !sala.sky && sala.wall !== 'branco' ? 1.6 : 1, hid ? 1.1 : 2.2, dt); u.white.value = smooth(0, 1, f.white); u.develop.value = f.develop; u.fear.value = f.fear; u.blur.value = f.blur; u.mono.value = damp(u.mono.value, G.dead ? 1 : G.sim.F.def.day ? .62 : 0, 2, dt); u.tired.value = damp(u.tired.value, G.me.winded ? 1 : 0, 3, dt); }
 // resolução que se ajusta sozinha ao aparelho
-const perf = { n:0, s:0, bad:0 }; function pace(ms){ if (ms > 200) return; perf.s += ms; if (++perf.n < 45) return; const a = perf.s/perf.n, R = G.R; perf.n = perf.s = 0; if (window.G?.fixo) return; if (a > 21 && R.dyn > .5){ R.dyn = Math.max(.5, R.dyn*(a > 32 ? .78 : .88)); R.resize(); } else if (a < 13 && R.dyn < 1){ R.dyn = Math.min(1, R.dyn*1.08); R.resize(); } if (a > 34 && R.dyn <= .5){ if (++perf.bad > 6 && R.qName !== 'baixa' && !store.opts.quality){ perf.bad = -99; store.autoQ = R.qName === 'alta' ? 'media' : 'baixa'; save(); U.toast('Seu aparelho está sofrendo. O próximo andar vem mais leve.'); } } }
+// quanto cada quadro está demorando: primeiro saem reflexo e luz volumétrica, depois cai a resolução, e no próximo andar a qualidade
+const perf = { n:0, s:0, bad:0, luxo:0 };
+function pace(ms){
+  if (ms > 1500 || document.hidden) return; perf.s += Math.min(ms, 500); if (++perf.n < 45 && (perf.s < 2000 || perf.n < 5)) return; const a = perf.s/perf.n, R = G.R; perf.n = perf.s = 0; if (window.G?.fixo) return; const piso = R.q.dyn;
+  if (a > 26 && (R.post.comVol || R.post.comSsr)){ if (++perf.luxo > 1 || a > 45){ perf.luxo = 0; store.corte = R.corte = true; save(); R.efeitos(...R.quer); U.toast('Desliguei reflexos e luz volumétrica para o jogo correr melhor.'); } return; } perf.luxo = 0;
+  if (a > 21 && R.dyn > piso){ R.dyn = Math.max(piso, R.dyn*(a > 45 ? .6 : a > 32 ? .78 : .88)); R.resize(); } else if (a < 13 && R.dyn < 1){ R.dyn = Math.min(1, R.dyn*1.08); R.resize(); }
+  if (a > 34 && R.dyn <= piso){ const i = NIVEIS.indexOf(R.qName); if (++perf.bad > 3 && i > 0 && !store.opts.quality){ perf.bad = -99; store.autoQ = NIVEIS[a > 70 ? 0 : i - 1]; save(); U.toast('Seu aparelho está sofrendo. O próximo andar vem mais leve.'); } }
+}
 Object.assign(G, { step:dt => step(dt), use, view, act, bulb, inp:I });
 let last = 0; function loop(now){ requestAnimationFrame(loop); if (G.parado) return; const raw = now - last; last = now; const dt = Math.min(.05, raw/1000); if (!G.R || document.hidden && !net.on) return;
   if (!playing()) I.padMenu();

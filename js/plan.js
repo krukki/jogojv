@@ -71,13 +71,15 @@ export function buildFloor(def){
         holes.push({ u0:d.u0 + .05, u1:d.u1 - .05, y0:0, y1:d.h, door:d });
       // janelas: só em trechos que dão para fora, e nunca atrás da lousa
       const lado = horiz ? (dl > 0 ? 'S' : 'N') : dl > 0 ? 'E' : 'W', lousa = def.mirror ? { W:'E', E:'W' }[r.front] || r.front : r.front;
+      // nem atrás do lance de escada que sobe, encostado no meio da parede do fundo
+      const pe = r.type === 'stairUp' && F.doors.find(d => d.a === r.k || d.b === r.k), fundo = pe && pe.axis === (horiz ? 'z' : 'x') && Math.abs(pe.line - line) > 1, meio = u + (e + 1 - u)/2, atras = c => fundo && Math.abs(c - meio) < 2.3;
       if (r.win && lado !== lousa) for (let s = u; s <= e; ){
         const out = uu => (horiz ? roomAt(uu, l + dl) : roomAt(l + dl, uu)) < 0;
         if (s > e || !out(s)){ s++; continue; }
         let t = s; while (t < e && out(t + 1)) t++;
         const len = t + 1 - s, n = Math.floor((len - .4)/2.4), top = r.h >= 4 ? 3.5 : 2.55, sill = r.type === 'bathroom' ? 1.75 : r.h >= 4 ? 1.15 : 1;
         for (let k = 0; k < n; k++){
-          const c = s + len*(k + .5)/n, hw = r.type === 'bathroom' ? .55 : .85, h = { u0:c - hw, u1:c + hw, y0:sill, y1:top, win:true };
+          const c = s + len*(k + .5)/n; if (atras(c)) continue; const hw = r.type === 'bathroom' ? .55 : .85, h = { u0:c - hw, u1:c + hw, y0:sill, y1:top, win:true };
           holes.push(h);
           F.windows.push({ axis:horiz ? 'z' : 'x', line, side, u0:h.u0, u1:h.u1, y0:sill, y1:top, room:r.k });
         }

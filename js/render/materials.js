@@ -4,6 +4,7 @@
    3) brilho das lâmpadas próximas em piso molhado, metal e azulejo. */
 import * as THREE from 'three';
 import { SETS } from './textures.js';
+import { TILE } from './props.js';
 
 export const LN = 4, SN = 4, VIS_W = 256;
 const v4 = n => Array.from({ length:n }, () => new THREE.Vector4());
@@ -11,7 +12,8 @@ export function lightUniforms(){
   return { tLM:{ value:null }, tProbe:{ value:null }, uPD:{ value:new THREE.Vector4(1, 1, 1, 1) }, uG:{ value:Array.from({ length:5 }, () => new THREE.Vector3()) },
     uLP:{ value:v4(LN) }, uLC:{ value:v4(LN) }, uLD:{ value:v4(LN) }, tVis:{ value:null },
     uSP:{ value:v4(SN) }, uSC:{ value:v4(SN) }, uSB:{ value:v4(SN) }, tNoise:{ value:null }, uTime:{ value:0 }, uWet:{ value:1 }, uTP:{ value:new THREE.Vector3() }, uTD:{ value:new THREE.Vector3(0, 0, -1) }, uTC:{ value:new THREE.Color(0, 0, 0) },
-    uVelho:{ value:1 }, uBr:{ value:new THREE.Vector3() }, uSolR:{ value:new THREE.Vector4() }, uSolD:{ value:new THREE.Vector4(0, 1, 0, 3) }, uSolC:{ value:new THREE.Vector3() } }; // só na fotografia: paredes limpas, papel em branco e o sol do pátio
+    uVelho:{ value:1 }, uBr:{ value:new THREE.Vector3() }, uSolR:{ value:new THREE.Vector4() }, uSolD:{ value:new THREE.Vector4(0, 1, 0, 3) }, uSolC:{ value:new THREE.Vector3() },
+    tAnt:{ value:null }, tAntD:{ value:null }, uAntVP:{ value:new THREE.Matrix4() }, uAnt:{ value:new THREE.Vector4(.04, 90, 0, 720) } }; // quadro anterior, para os reflexos; e, antes disso, só na fotografia: paredes limpas, papel em branco e o sol do pátio
 }
 const VERT_PARS = `
 varying vec3 vWP;
@@ -77,11 +79,47 @@ vec3 gN = vec3(0., 0., 1.); float gRough = .8; float gMetal = 0.; float gOcc = 1
 #ifdef JV_LAMP
   varying float vLamp;
 #endif
+// relevo: no modo leve nem lê a textura
+#ifdef JV_LEVE
+  #define JVN(s, u) vec4(.5, .5, 1., 1.)
+#else
+  #define JVN(s, u) texture2D(s, u)
+#endif
+// de perto a textura acaba: grão, poros e risquinhos de milímetro entram aqui, e somem com a distância. w em metros
+void jvFino(vec2 w, float k, inout vec3 c){
+  #ifdef JV_FINO
+    float d = smoothstep(3.6, .5, distance(cameraPosition, vWP))*k; if (d <= .01) return;
+    vec2 q = w*1.9; float h = texture2D(tNoise, q).b, hx = texture2D(tNoise, q + vec2(.0039, 0.)).b, hy = texture2D(tNoise, q + vec2(0., .0039)).b, p = texture2D(tNoise, w*5.3 + .37).b;
+    gN.xy += vec2(h - hx, h - hy)*1.5*d; float poro = smoothstep(.30, .16, p)*d; c *= 1. + (h - .5)*.30*d - poro*.35; gRough += (h - .5)*.22*d + poro*.2; gOcc *= 1. - poro*.4;
+  #endif
+}
 float jvLum(vec3 c){ return dot(c, vec3(.3, .59, .11)); }
+#ifdef JV_SSR
+  /* reflexo de verdade: segue o raio refletido pelo quadro anterior (cor e profundidade) até bater em alguma coisa */
+  uniform sampler2D tAnt; uniform highp sampler2D tAntD; uniform mat4 uAntVP; uniform vec4 uAnt;   // perto, longe, força, altura em pontos
+  float jvLin(float d){ return uAnt.x*uAnt.y/(uAnt.y - d*(uAnt.y - uAnt.x)); }
+  vec4 jvReflexo(vec3 o, vec3 R, float rough){
+    float ig = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), t = 0., tp = 0.;
+    for (int i = 0; i < JV_SSR; i++){
+      float s = (float(i) + .35 + ig*.65)/float(JV_SSR); t = .03 + 9.*s*s; vec4 q = uAntVP*vec4(o + R*t, 1.); if (q.w < uAnt.x) break; vec2 u = q.xy/q.w*.5 + .5; if (any(lessThan(u, vec2(0.))) || any(greaterThan(u, vec2(1.)))) break;
+      float df = q.w - jvLin(textureLod(tAntD, u, 0.).r);
+      if (df > 0. && df < (t - tp)*1.1 + .10){
+        float a = tp, b = t; for (int k = 0; k < 5; k++){ float m = (a + b)*.5; q = uAntVP*vec4(o + R*m, 1.); u = q.xy/q.w*.5 + .5; if (q.w > jvLin(textureLod(tAntD, u, 0.).r)) b = m; else a = m; }
+        vec2 e = smoothstep(vec2(0.), vec2(.09), u)*smoothstep(vec2(1.), vec2(.91), u); float px = b*rough*rough*.55/q.w*uAnt.w; vec3 c = jvLimpo(textureLod(tAnt, u, clamp(log2(1. + px), 0., 6.)).rgb);
+        c *= min(1., 1.6/max(1e-3, dot(c, vec3(.3, .59, .11)))); return vec4(c, e.x*e.y*(1. - smoothstep(6., 9., b))*uAnt.z);
+      }
+      tp = t;
+    }
+    return vec4(0.);
+  }
+#endif
 // quanto a luz i alcança este ponto (paredes e portas fechadas fazem sombra)
 float jvReach(int i, vec2 d){
   float r = length(d); if (r < .05) return 1.;
   float a = (atan(d.y, d.x)/6.2831853 + .5)*${VIS_W}., s = 0.;
+  #ifdef JV_LEVE
+    return smoothstep(-.02, .2, texelFetch(tVis, ivec2(int(mod(a, ${VIS_W}.)), i), 0).r + .1 - r);
+  #endif
   for (int k = -1; k <= 1; k++){ float t = texelFetch(tVis, ivec2(int(mod(a + float(k)*.8, ${VIS_W}.)), i), 0).r; s += smoothstep(-.02, .16 + r*.02, t + .1 - r); }
   return s/3.;
 }
@@ -101,6 +139,9 @@ const LIGHTS = `
   vec3 fN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); fN *= sign(dot(fN, normal)); jvE *= mix(1., .55 + .45*clamp(dot(normal, fN)*1.6 - .6, 0., 1.), .8)*gOcc;
   irradiance += jvE*PI;
   radiance += jvE*(.35 + .65*jvAO)*.55;
+  #ifdef JV_SSR
+    if (uAnt.z > 0. && material.roughness < .62){ vec3 nR = normalize(mix(fN, normal, .45)), Rw = inverseTransformDirection(reflect(-geometryViewDir, nR), viewMatrix); vec4 rf = jvReflexo(vWP + inverseTransformDirection(fN, viewMatrix)*.015, Rw, material.roughness); radiance = mix(radiance, rf.rgb*2.2, rf.a*smoothstep(.62, .40, material.roughness)); }
+  #endif
   IncidentLight jl;
   for (int i = 0; i < ${LN}; i++){
     if (uLC[i].w <= 0.) continue;
@@ -122,6 +163,7 @@ const LIGHTS = `
     if (uSolC.x > 0. && vWP.x > uSolR.x && vWP.x < uSolR.z && vWP.z > uSolR.y && vWP.z < uSolR.w){ vec3 D = uSolD.xyz; float t = min(((D.x > 0. ? uSolR.z : uSolR.x) - vWP.x)/D.x, ((D.z > 0. ? uSolR.w : uSolR.y) - vWP.z)/D.z);
       jl.direction = normalize((viewMatrix*vec4(D, 0.)).xyz); jl.color = uSolC*smoothstep(uSolD.w - .06, uSolD.w + .06, vWP.y + D.y*t)*gOcc; jl.visible = true; RE_Direct(jl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }
   #endif
+  #ifndef JV_LEVE
   // reflexo das lâmpadas: ponto do tubo mais perto do raio refletido
   if (material.roughness < .75) for (int i = 0; i < ${SN}; i++){
     if (uSC[i].w == 0. && uSP[i].w == 0.) continue;
@@ -134,12 +176,15 @@ const LIGHTS = `
     float dd = nh*nh*(aa*aa - 1.) + 1., D = aa*aa/(PI*dd*dd)*(aa/a2), k = aa*.5 + .02, Gv = .25/((nl*(1. - k) + k)*(nv*(1. - k) + k)); vec3 Fr = material.specularColor + (1. - material.specularColor)*pow(1. - saturate(dot(V, H)), 5.);
     reflectedLight.directSpecular += uSC[i].rgb*min(D*Gv, 40.)*Fr*nl/(dist*dist + .3)*gOcc;
   }
+  #endif
   // lanterna colada na parede não estoura em branco
   reflectedLight.directDiffuse /= 1. + max(0., jvLum(reflectedLight.directDiffuse) - .45)*.9;
 }
 `;
+// o que a qualidade escolhida liga ou corta em todos os materiais: leve = sem reflexo de lâmpada nem relevo, fino = grão e poros de perto, ssr = passos do reflexo (0 = não tem)
+export const MODO = { leve:false, ssr:0, fino:false };
 export function patch(mat, LU, o = {}){
-  mat.defines = Object.assign(mat.defines || {}, o.defines);
+  mat.defines = Object.assign(mat.defines || {}, o.defines, MODO.leve ? { JV_LEVE:1 } : null, MODO.fino ? { JV_FINO:1 } : null, o.ssr && MODO.ssr ? { JV_SSR:MODO.ssr } : null);
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, LU, o.uniforms || {});
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_PARS + (o.vpars || '')).replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_MAIN);
@@ -162,7 +207,7 @@ export function wallMaterial(LU, lib, kind){
   const P = lib.set('plaster', false), D = lib.set('damaged', false), clad = { tile:'tile', panel:'panel', brick:'brick', concrete:'cement' }[kind], C = clad ? lib.set(clad) : null;
   const full = kind === 'brick' || kind === 'concrete' || kind === 'ext', u = { tP:{ value:P.diff }, tPn:{ value:P.nor }, tD:{ value:D.diff }, tDn:{ value:D.nor } };
   if (C) Object.assign(u, { tC:{ value:C.diff }, tCn:{ value:C.nor }, tCa:{ value:C.arm } });
-  return patch(new THREE.MeshStandardMaterial(), LU, { key:'wall' + kind, defines:{ JV_LM:1 }, uniforms:u,
+  return patch(new THREE.MeshStandardMaterial(), LU, { key:'wall' + kind, ssr:kind === 'tile', defines:{ JV_LM:1 }, uniforms:u,
     fpars:`uniform sampler2D tP, tPn, tD, tDn;${C ? 'uniform sampler2D tC, tCn, tCa;' : ''}`,
     map:`
     { vec2 w = vUvm; float h = w.y, H = vInfo.x, sd = vInfo.y;
@@ -170,45 +215,45 @@ export function wallMaterial(LU, lib, kind){
       vec3 p = texture2D(tP, w/${P.tile.toFixed(2)}).rgb; float pl = jvLum(p)/${(.3*P.mean[0] + .59*P.mean[1] + .11*P.mean[2]).toFixed(3)};
       float bar = ${kind === 'paint' ? '1.32' : '-1.'}, e = h - bar + (n2.b - .5)*.012;
       vec3 paint = mix(vLow, vHigh, smoothstep(-.004, .004, e)); if (bar > 0.) paint *= 1. - .55*smoothstep(.022, .016, abs(e - .02));
-      vec3 col = paint*pl; gN = texture2D(tPn, w/${P.tile.toFixed(2)}).xyz*2. - 1.; gN.xy *= .7; gRough = ${kind === 'paint' ? 'mix(.42, .74, smoothstep(-.004, .004, e))' : '.74'} + (pl - 1.)*.3 + (n2.g - .5)*.2;
+      vec3 col = paint*pl; gN = JVN(tPn, w/${P.tile.toFixed(2)}).xyz*2. - 1.; gN.xy *= .7; gRough = ${kind === 'paint' ? 'mix(.42, .74, smoothstep(-.004, .004, e))' : '.74'} + (pl - 1.)*.3 + (n2.g - .5)*.2;
       // descascado: mais perto do chão, do teto e onde o ruído manda
       float wear = n1.r*.62 + n2.g*.30 + n2.b*.13, bias = .20*exp(-h*2.6) + .22*exp(-(H - h)*2.1);
       float m = wear + bias - ${kind === 'ext' ? '.56' : '.735'} - (1. - uVelho)*.4, chip = smoothstep(.0, .012, m), lip = smoothstep(-.03, 0., m)*(1. - chip);
-      vec3 d = texture2D(tD, w/${D.tile.toFixed(2)}).rgb*vec3(.9, .92, .95); vec3 dn = texture2D(tDn, w/${D.tile.toFixed(2)}).xyz*2. - 1.;
+      vec3 d = texture2D(tD, w/${D.tile.toFixed(2)}).rgb*vec3(.9, .92, .95); vec3 dn = JVN(tDn, w/${D.tile.toFixed(2)}).xyz*2. - 1.;
       col = mix(col*(1. + lip*.25), d, chip); gN = mix(gN, dn, chip); gRough = mix(gRough, .92, chip); vec2 g = vec2(dFdx(m), dFdy(m)); gOcc *= 1. - .5*smoothstep(.03, 0., m)*chip;
       ${C ? `{ float ch = ${full ? '99.' : kind === 'tile' ? '2.05' : '1.62'}, on = step(h, ch);
         vec2 cu = w/${C.tile.toFixed(2)}; ${kind === 'panel' ? 'cu = vec2(w.y + .02, w.x)/2.1; cu.y *= 1.;' : ''}
-        vec3 c = texture2D(tC, cu).rgb, cn = texture2D(tCn, cu).xyz*2. - 1., ca = texture2D(tCa, cu).rgb; ${kind === 'panel' ? 'cn = vec3(cn.y, -cn.x, cn.z)*vec3(1., -1., 1.); c = c*vec3(.95, 1.35, 1.5);' : ''}
+        vec3 c = texture2D(tC, cu).rgb, cn = JVN(tCn, cu).xyz*2. - 1., ca = texture2D(tCa, cu).rgb; ${kind === 'panel' ? 'cn = vec3(cn.y, -cn.x, cn.z)*vec3(1., -1., 1.); c = c*vec3(.95, 1.35, 1.5);' : ''}
         ${kind === 'brick' ? 'on *= smoothstep(-.02, .02, n1.g*.6 + n2.r*.4 - .36);' : ''}
         ${kind === 'tile' ? 'float miss = smoothstep(.70, .72, texture2D(tNoise, floor(w/vec2(.0605, .1155))*.0137 + sd).r*.75 + n1.g*.3); on *= 1. - miss; c *= mix(vec3(1.), vec3(.62, .52, .36), smoothstep(.55, .85, n1.r + .3*exp(-h*3.)));' : ''}
         col = mix(col, c, on); gN = mix(gN, cn, on); gRough = mix(gRough, ca.g, on); gOcc *= mix(1., ca.r, on); ${!full ? `float bd = smoothstep(.05, .044, abs(h - ch - .02)); col = mix(col, ${kind === 'panel' ? 'vec3(.09, .035, .018)' : 'vec3(.30, .32, .30)'}*pl, bd); gRough = mix(gRough, .45, bd); gN.y += bd*(h - ch - .02)*14.;` : ''} }` : ''}
       // sujeira: escorridos que descem do teto, encardido embaixo e na altura da mão
       float drip = texture2D(tNoise, vec2(w.x*.55 + sd, w.y*.035)).g, dirt = smoothstep(.5, 1., drip)*smoothstep(H - 2.4, H, h)*.75 + exp(-h*5.)*.55 + smoothstep(.55, .9, n1.g)*.35;
       col *= mix(vec3(1.), vec3(.42, .36, .27), clamp(dirt, 0., .9)*mix(.22, 1., uVelho)); gRough += dirt*.12*uVelho;
-      diffuseColor.rgb = col*.92; }`,
+      jvFino(w, 1., col); diffuseColor.rgb = col*.92; }`,
     rough:'float roughnessFactor = clamp(gRough, .08, 1.);', metal:'float metalnessFactor = 0.;', normal:N_STRUCT });
 }
 /* ---------- pisos ---------- */
 const FLOOR = { terrazzo:{ sat:.35, tint:[1.05, 1.06, 1.0], r:-.28 }, checker:{ sat:1, tint:[1.25, 1.2, 1.15], r:-.22 }, parquet:{ sat:.8, tint:[.52, .47, .42], r:-.16 }, mosaic:{ sat:.8, tint:[1, 1, .95], r:-.1 }, square:{ sat:.7, tint:[1.5, 1.5, 1.45], r:-.2 }, concrete:{ sat:.8, tint:[1.15, 1.15, 1.15], r:-.05 }, oldwood:{ sat:1, tint:[1.05, .95, .85], r:-.05 } };
 export function floorMaterial(LU, lib, kind){
   const S = lib.set(kind), k = FLOOR[kind];
-  return patch(new THREE.MeshStandardMaterial(), LU, { key:'floor' + kind, defines:{ JV_LM:1 }, uniforms:{ tC:{ value:S.diff }, tCn:{ value:S.nor }, tCa:{ value:S.arm } }, fpars:'uniform sampler2D tC, tCn, tCa;',
+  return patch(new THREE.MeshStandardMaterial(), LU, { key:'floor' + kind, ssr:1, defines:{ JV_LM:1 }, uniforms:{ tC:{ value:S.diff }, tCn:{ value:S.nor }, tCa:{ value:S.arm } }, fpars:'uniform sampler2D tC, tCn, tCa;',
     map:`
     { vec2 w = vUvm; float sd = vInfo.y; vec4 n1 = texture2D(tNoise, w*.061 + sd), n2 = texture2D(tNoise, w*.27);
-      vec3 c = texture2D(tC, w/${S.tile.toFixed(2)}).rgb, a = texture2D(tCa, w/${S.tile.toFixed(2)}).rgb; gN = texture2D(tCn, w/${S.tile.toFixed(2)}).xyz*2. - 1.;
+      vec3 c = texture2D(tC, w/${S.tile.toFixed(2)}).rgb, a = texture2D(tCa, w/${S.tile.toFixed(2)}).rgb; gN = JVN(tCn, w/${S.tile.toFixed(2)}).xyz*2. - 1.;
       c = mix(vec3(jvLum(c)), c, ${k.sat.toFixed(2)})*vec3(${k.tint.map(v => v.toFixed(3)).join(',')}); c *= .82 + .36*n1.r;
       float ao = texture2D(tLM, vLM*vec2(1., .5) + vec2(0., .5)).b, dirt = clamp((1. - ao)*1.1 + smoothstep(.55, .95, n1.g)*.5 + (n2.g - .5)*.25, 0., 1.);
       dirt *= mix(.3, 1., uVelho); c = mix(c, vec3(.055, .045, .035), dirt*.55); gRough = clamp(a.g ${k.r < 0 ? '-' : '+'} ${Math.abs(k.r).toFixed(2)} + dirt*.38, .12, 1.);
       // umidade: poças rasas que espelham a luz
       float wet = smoothstep(.70, .80, n1.r*.72 + n2.r*.30)*uWet; c *= 1. - .45*wet; gRough = mix(gRough, .07, wet); gN = normalize(mix(gN, vec3(0., 0., 1.), wet*.85));
-      gOcc *= a.r; diffuseColor.rgb = c; }`,
+      jvFino(w, .35*(1. - wet), c); gOcc *= a.r; diffuseColor.rgb = c; }`,
     rough:'float roughnessFactor = gRough;', metal:'float metalnessFactor = 0.;', normal:N_STRUCT });
 }
 export function ceilMaterial(LU, lib, kind){
   const S = lib.set(kind === 'cement' ? 'cement' : 'ceiling', false);
   return patch(new THREE.MeshStandardMaterial(), LU, { key:'ceil' + kind, defines:{ JV_LM:1 }, uniforms:{ tC:{ value:S.diff }, tCn:{ value:S.nor } }, fpars:'uniform sampler2D tC, tCn;',
     map:`
-    { vec2 w = vUvm; float sd = vInfo.y; vec4 n1 = texture2D(tNoise, w*.07 + sd), n2 = texture2D(tNoise, w*.24 + sd); vec3 c = texture2D(tC, w/2.).rgb; gN = texture2D(tCn, w/2.).xyz*2. - 1.; c = ${kind === 'cement' ? 'c' : 'vec3(jvLum(c))*vec3(2.5, 2.4, 2.2)'};
+    { vec2 w = vUvm; float sd = vInfo.y; vec4 n1 = texture2D(tNoise, w*.07 + sd), n2 = texture2D(tNoise, w*.24 + sd); vec3 c = texture2D(tC, w/2.).rgb; gN = JVN(tCn, w/2.).xyz*2. - 1.; c = ${kind === 'cement' ? 'c' : 'vec3(jvLum(c))*vec3(2.5, 2.4, 2.2)'};
       // manchas de infiltração com borda escura
       float s = n1.r*.7 + n2.g*.32 - (1. - uVelho)*.5, st = smoothstep(.60, .70, s), ring = smoothstep(.055, 0., abs(s - .615)); c *= mix(vec3(1.), vec3(.68, .56, .38), st*.7); c *= 1. - ring*.35*vec3(.5, .8, 1.); float hole = smoothstep(.835, .845, s); c = mix(c, vec3(.05, .04, .03), hole); gRough = .9; diffuseColor.rgb = c; }`,
     rough:'float roughnessFactor = gRough;', metal:'float metalnessFactor = 0.;', normal:N_STRUCT });
@@ -233,7 +278,7 @@ export function propMaterial(LU, lib, name, defs = {}){
   const uni = S ? { tC:{ value:S.diff }, tCn:{ value:S.nor }, tCa:{ value:S.arm } } : {};
   const body = S ? `
     { vec3 c = texture2D(tC, vUvp).rgb, a = texture2D(tCa, vUvp).rgb; vec3 mean = vec3(${S.mean.map(v => v.toFixed(4)).join(',')}); float l = jvLum(c)/jvLum(mean); ${k.flat ? `l = mix(1., l, ${k.flat});` : ''}
-      diffuseColor.rgb = vColor.rgb*mix(vec3(l), c/mean, ${k.sat.toFixed(2)}); gRough = clamp(a.g + ${k.r.toFixed(2)}, .1, 1.); gMetal = max(a.b, ${k.m.toFixed(2)})*step(.01, ${k.m.toFixed(2)}); gOcc *= a.r; gN = texture2D(tCn, vUvp).xyz*2. - 1.; }` : `
+      diffuseColor.rgb = vColor.rgb*mix(vec3(l), c/mean, ${k.sat.toFixed(2)}); gRough = clamp(a.g + ${k.r.toFixed(2)}, .1, 1.); gMetal = max(a.b, ${k.m.toFixed(2)})*step(.01, ${k.m.toFixed(2)}); gOcc *= a.r; gN = JVN(tCn, vUvp).xyz*2. - 1.; jvFino(vUvp*${(TILE[name] || 1).toFixed(2)}, .3, diffuseColor.rgb); }` : `
     { vec4 n = texture2D(tNoise, vWP.xz*.6 + vWP.y*.45), n2 = texture2D(tNoise, vWP.xy*2.3 + vWP.z*1.9); diffuseColor.rgb = vColor.rgb*(.86 + .24*n.g); gRough = ${k.rough.toFixed(2)} + (n2.g - .5)*.18; gMetal = ${(k.metal || 0).toFixed(2)};
       ${k.grime ? 'float gr = smoothstep(.55, .95, n.r*.6 + n2.g*.5); diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .33, .22), gr*.8); gRough += gr*.35; gMetal *= 1. - gr*.6;' : ''}
       ${k.weave ? 'float wv = sin(vUvp.x*900.)*sin(vUvp.y*900.); diffuseColor.rgb *= 1. + wv*.10; diffuseColor.rgb *= .8 + .4*n2.r;' : ''} }`;
@@ -245,7 +290,7 @@ export function propMaterial(LU, lib, name, defs = {}){
 export function picMaterial(LU, tex, o = {}){ return patch(new THREE.MeshStandardMaterial({ map:tex, vertexColors:true, roughness:o.rough ?? .55, side:o.side ?? THREE.FrontSide, transparent:!!o.alpha, alphaTest:o.alphaTest || 0, depthWrite:!o.alpha, polygonOffset:!!o.alpha, polygonOffsetFactor:-2, polygonOffsetUnits:-2 }), LU, { key:'pic' + (o.key || ''), defines:o.defs || {}, map:o.map, uniforms:o.uniforms, fpars:o.fpars, emit:o.emit }); }
 /* poça: espelha a sala. O raio refletido acha a parede ou o teto da sala; a cor ali vem das sondas de luz mais o facho da lanterna */
 export function puddleMaterial(LU, tex){
-  return patch(new THREE.MeshStandardMaterial({ map:tex, vertexColors:true, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 }), LU, { key:'poca', defines:{ JV_CX:1 },
+  return patch(new THREE.MeshStandardMaterial({ map:tex, vertexColors:true, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 }), LU, { key:'poca', ssr:1, defines:{ JV_CX:1 },
     vpars:'flat varying vec4 vBx; varying vec2 vPu;', vbegin:'vBx = aBox; vPu = uv;',
     fpars:`flat varying vec4 vBx; varying vec2 vPu; uniform highp sampler3D tProbe; uniform vec4 uPD; uniform vec3 uTP, uTD, uTC;
       vec3 jvAt(vec3 p){ float ly = clamp(p.y < .8 ? (p.y - .15)/.65 : p.y < 1.6 ? 1. + (p.y - .8)/.8 : 2. + (p.y - 1.6), 0., 3.); vec2 q = vec2(p.x/uPD.x, p.z/uPD.z); vec3 a = texture(tProbe, vec3(q, (8. + ly + .5)/24.)).rgb, b = texture(tProbe, vec3(q, (20. + ly + .5)/24.)).rgb; a *= a*4.; b *= b*4.; return uG[0]*a.r + uG[1]*a.g + uG[2]*a.b + uG[3]*b.r + uG[4]*b.g; }`,
@@ -254,7 +299,11 @@ export function puddleMaterial(LU, tex){
       vec3 lo = vec3(vBx.x, 0., vBx.y) + .12, hi = vec3(vBx.z, 3.2, vBx.w) - .12, t3 = max((hi - vWP)/R, (lo - vWP)/R); float t = min(min(t3.x, t3.z), t3.y); vec3 h = clamp(vWP + R*t, lo, hi); bool teto = t3.y <= min(t3.x, t3.z);
       float g = texture2D(tNoise, (h.xz + h.y)*.31).r; vec3 alb = teto ? vec3(.40, .37, .32)*(.6 + .8*g) : (h.y < 1.32 ? vec3(.10, .11, .09) : vec3(.44, .40, .30))*(.55 + .9*g); vec3 L = jvAt(h)*.9;
       vec3 d = h - uTP; float dl = length(d), c = dot(d/dl, uTD); L += uTC*smoothstep(.78, .88, c)*(.35 + .65*smoothstep(.90, .985, c))/(dl*dl + 1.)*.30;
-      float F = .025 + .975*pow(1. - clamp(dot(N, V), 0., 1.), 5.); pocaR = alb*L*F*2.8; gRough = .06; gOcc = 1.; diffuseColor = vec4(vec3(.012, .011, .009), max(pocaA*.80, borda*.30)); }`,
+      float F = .025 + .975*pow(1. - clamp(dot(N, V), 0., 1.), 5.), kR = 0.; vec3 cR = vec3(0.);
+      #ifdef JV_SSR
+        if (uAnt.z > 0. && pocaA > .02){ vec4 rf = jvReflexo(vWP + vec3(0., .012, 0.), R, .05); cR = rf.rgb; kR = rf.a; }
+      #endif
+       pocaR = mix(alb*L*2.8, cR*2.6, kR)*F; gRough = .06; gOcc = 1.; diffuseColor = vec4(vec3(.012, .011, .009), max(pocaA*.80, borda*.30)); }`,
     rough:'float roughnessFactor = mix(.75, .05, pocaA);', normal:'normal = normalize(mix(normal, normalize((viewMatrix*vec4(N0, 0.)).xyz), pocaA));'.replace('N0', 'vec3((texture2D(tNoise, vWP.xz*.9 + uTime*.003).rg - .5)*.03, 1.).xzy'), emit:'totalEmissiveRadiance += pocaR*pocaA/max(diffuseColor.a, .05);' });
 }
 export function glbMaterial(LU, src){ const m = src.clone(); m.envMapIntensity = 0; if (m.transparent) m.roughness *= .2; /* vidro: um brilho pequeno, não a chapa inteira branca */ return patch(m, LU, { key:'glb', rough:'#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor, .08, 1.);' }); }

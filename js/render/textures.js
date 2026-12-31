@@ -12,7 +12,7 @@ export const SETS = {   // tamanho real da repetição (m) e cor média (linear 
   metal:['green_metal_rust', 1, [.05, .073, .033]], peel:['wood_peeling_paint_weathered', .76, [.065, .055, .043]], rust:['rusty_metal_02', 1, [.42, .28, .11]],
 };
 export class TexLib {
-  constructor(renderer, maxSize){ this.max = maxSize; this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()); this.cache = new Map(); this.pending = []; this.used = new Set(); }
+  constructor(renderer, maxSize, aniso = 8){ this.max = maxSize; this.aniso = Math.min(aniso, renderer.capabilities.getMaxAnisotropy()); this.cache = new Map(); this.pending = []; this.used = new Set(); }
   load(file, srgb){ this.used.add(file);
     if (this.cache.has(file)) return this.cache.get(file);
     const t = new THREE.Texture(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.aniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
