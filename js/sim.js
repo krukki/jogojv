@@ -1,4 +1,4 @@
-/* REGRAS DO JOGO, sem tela e sem som: itens, portas, aparelhos, João Vitão, o Lambe-Lambe e a direção do medo.
+/* REGRAS DO JOGO, sem tela e sem som: itens, portas, aparelhos, João Vitão, o Lambe-Lambe, o Retocado e a direção do medo.
    Quem hospeda roda isto; os convidados recebem os mesmos acontecimentos (apply) e só desenham.
    Tudo que muda o mundo passa por emit() → apply(), então host e convidados nunca divergem. */
 import { FLOORS } from './floors.js';
@@ -23,7 +23,8 @@ export class Sim {
     this.items = []; this.nextId = 1; this.place(makeRng(this.seed)); this.over = null;
     const J = this.def.joao; this.joaos = []; this.joao = { active:false, state:'fora', x:0, z:0, yaw:0, speed:0, timer:J ? J.first*this.lv.away : 1e9, path:null, pi:0, repath:0, seen:0, stun:0, heat:0, catches:0, lunge:0 };
     const L = this.def.lambe; this.lambe = { active:false, state:'fora', x:0, z:0, yaw:0, speed:0, timer:L ? L.first*this.lv.away : 1e9, charge:0, shots:0, path:null, pi:0, repath:0, stun:0, pitch:0, target:null };
-    if (this.mode !== 'historia'){ this.joao.timer = 1e9; this.lambe.timer = 1e9; if (this.mode === 'infeccao') this.flags.power = true; } // no Pega-pega os alunos juntam os fusíveis
+    const M = this.def.retocado; this.retocado = { active:false, state:'fora', x:0, z:0, yaw:0, speed:0, timer:M ? M.first*this.lv.away : 1e9, path:null, pi:0, repath:0, stun:0, ear:null, hold:0, life:0 };
+    if (this.mode !== 'historia'){ this.joao.timer = 1e9; this.lambe.timer = 1e9; this.retocado.timer = 1e9; if (this.mode === 'infeccao') this.flags.power = true; } // no Pega-pega os alunos juntam os fusíveis
     if (this.floorN > 0) this.flags.power = true; // a chave geral, religada no térreo, vale para o prédio todo
     if (o.finale) this.flags.revealed = true;
     // os Parados: colegas da foto. Só andam quando ninguém está olhando
@@ -129,9 +130,11 @@ export class Sim {
   // flash na mão: atordoa quem estiver na frente
   bulb(pid){ const p = this.players.get(pid); if (!p || p.down) return; this.emit('estouro', { p:pid, x:p.x, z:p.z, yaw:p.yaw }); const see = (e, r) => { const d = Math.hypot(e.x - p.x, e.z - p.z), a = Math.atan2(-(e.x - p.x), -(e.z - p.z)); return d < r && (d < 1.6 || Math.abs(angDiff(p.yaw, a)) < .75) && lineOfSight(this.F, p.x, p.z, e.x, e.z); };
     const J = this.joao, L = this.lambe; if (J.active && see(J, 9)){ J.stun = 5; J.state = 'tonto'; J.heat = 100; this.emit('cegou', { who:'joao' }); } if (L.active && see(L, 11) && !this.flags.finale){ L.stun = 3; L.state = 'tonto'; L.charge = 0; this.emit('cegou', { who:'lambe' }); }
+    const M = this.retocado; if (M.active && see(M, 8)){ M.stun = 3.5; M.state = 'tonto'; M.ear = null; this.emit('cegou', { who:'retocado' }); }
     if (this.parados){ let n = 0; for (const e of this.parados) if (see(e, 10)){ e.stun = 9; e.path = null; n++; } if (n) this.emit('cegou', { who:'parados' }); }
     for (const q of this.players.values()) if (q.role === 'joao' && !q.down && see(q, 9)) this.emit('atordoa', { p:q.id, t:5 }); }
-  noise(x, z, r){ const J = this.joao; if (J.active && ['ronda', 'procura'].includes(J.state) && J.stun <= 0 && Math.hypot(J.x - x, J.z - z) < r){ J.state = 'procura'; J.goal = [x, z]; J.path = null; J.search = 7; } const L = this.lambe; if (L.active && L.state === 'anda' && Math.hypot(L.x - x, L.z - z) < r) L.hear = [x, z]; }
+  noise(x, z, r){ const J = this.joao; if (J.active && ['ronda', 'procura'].includes(J.state) && J.stun <= 0 && Math.hypot(J.x - x, J.z - z) < r){ J.state = 'procura'; J.goal = [x, z]; J.path = null; J.search = 7; } const L = this.lambe; if (L.active && L.state === 'anda' && Math.hypot(L.x - x, L.z - z) < r) L.hear = [x, z];
+    const M = this.retocado; if (M.active && M.stun <= 0 && Math.hypot(M.x - x, M.z - z) < r*(M.state === 'escuta' ? 1.5 : 1.15)) M.ear = [x, z]; }
 
   /* ---------- um passo do mundo (só no host) ---------- */
   update(dt){
@@ -139,7 +142,7 @@ export class Sim {
     for (const p of this.players.values()){ if (p.down || p.hidden >= 0 || p.role === 'joao') continue; p.noise -= dt; if (p.noise <= 0 && p.speed > .4){ p.noise = .45; this.noise(p.x, p.z, p.crouch ? .8 : p.speed > 3 ? 11 : 3.6); } if (p.exit && this.def.exit){ const s = this.F.stair[this.def.exit]; if (Math.hypot(s.x - p.x, s.z - p.z) > 4) p.exit = false; } }
     // rádio ligado: chama os dois de longe até a fita acabar
     for (const R of this.radios){ if (R.on){ if ((R.beat -= dt) <= 0){ R.beat = 2.5; this.noise(R.x, R.z, 30); } if ((R.left -= dt) <= 0){ R.rest = 35; this.emit('radio', { i:R.i, on:false }); } } else R.rest = Math.max(0, R.rest - dt); }
-    if (this.mode === 'historia'){ this.stepJoao(dt); this.stepLambe(dt); if (this.parados) this.stepParados(dt); this.finale(dt); }
+    if (this.mode === 'historia'){ this.stepJoao(dt); this.stepLambe(dt); this.stepRetocado(dt); if (this.parados) this.stepParados(dt); this.finale(dt); }
     else this.round(dt);
   }
   lit(p){ return p.light && !p.red; }
@@ -159,7 +162,7 @@ export class Sim {
   sees(J, p, mult = 1){ if (p.hidden >= 0 || p.safe > this.t || p.down) return false; const d = Math.hypot(p.x - J.x, p.z - J.z), a = Math.atan2(p.x - J.x, p.z - J.z), front = Math.abs(angDiff(J.yaw, a)) < 1.25; let r = (this.lit(p) ? 13 : 7.5)*(p.crouch ? .62 : 1)*this.lv.sight*mult; if (!front) r *= .28; return d < r && lineOfSight(this.F, J.x, J.z, p.x, p.z, p.crouch ? .75 : 1.3); }
   stepJoao(dt){
     const J = this.joao, C = this.def.joao; if (!C) return; const pass = d => !d.locked; J.lunge = Math.max(0, J.lunge - dt*2);
-    if (!J.active){ if (this.bell > 0 && !this.flags.finale && (this.bell -= dt) <= 0){ this.emit('sinal', {}); J.timer = 4; } J.timer -= dt; if (J.timer <= 0 && this.alive.length && !this.flags.finale){ const s = this.hiddenSpot(11, 26, pass); if (s){ Object.assign(J, { active:true, x:s[0], z:s[1], state:'ronda', path:null, heat:0, seen:0, stun:0, life:this.rng.range(42, 66) }); this.emit('chega', { who:'joao' }); } else J.timer = 2; } return; }
+    if (!J.active){ if (this.bell > 0 && !this.flags.finale && (this.bell -= dt) <= 0){ this.emit('sinal', {}); J.timer = 4; } J.timer -= dt; if (J.timer <= 0 && this.cheio()) J.timer = 4; if (J.timer <= 0 && this.alive.length && !this.flags.finale){ const s = this.hiddenSpot(11, 26, pass); if (s){ Object.assign(J, { active:true, x:s[0], z:s[1], state:'ronda', path:null, heat:0, seen:0, stun:0, life:this.rng.range(42, 66) }); this.emit('chega', { who:'joao' }); } else J.timer = 2; } return; }
     if (J.stun > 0){ J.stun -= dt; J.speed = 0; if (J.stun <= 0) this.leaveJoao(); return; }
     const [p, d] = this.nearest(J), seen = this.alive.filter(q => this.sees(J, q)).sort((a, b) => Math.hypot(a.x - J.x, a.z - J.z) - Math.hypot(b.x - J.x, b.z - J.z))[0]; const sp = C.speed*this.lv.speed;
     // termômetro da tensão: perto demais por tempo demais, ele vai embora
@@ -192,7 +195,7 @@ export class Sim {
   /* ---------- o Lambe-Lambe ---------- */
   stepLambe(dt){
     const L = this.lambe, C = this.def.lambe; if ((!C && !this.flags.finale) || L.state === 'vazio') return; const pass = d => !d.locked;
-    if (!L.active){ L.timer -= dt; if (L.timer <= 0 && this.alive.length){ const s = this.flags.finale ? [18.5, 26.2] : this.hiddenSpot(9, 22, pass); if (s){ Object.assign(L, { active:true, x:s[0], z:s[1], state:'anda', path:null, shots:0, cool:1.2, stun:0, life:this.rng.range(40, 60), charge:0 }); this.emit('chega', { who:'lambe' }); } else L.timer = 2; } return; }
+    if (!L.active){ L.timer -= dt; if (L.timer <= 0 && !this.flags.finale && this.cheio()) L.timer = 4; if (L.timer <= 0 && this.alive.length){ const s = this.flags.finale ? [18.5, 26.2] : this.hiddenSpot(9, 22, pass); if (s){ Object.assign(L, { active:true, x:s[0], z:s[1], state:'anda', path:null, shots:0, cool:1.2, stun:0, life:this.rng.range(40, 60), charge:0 }); this.emit('chega', { who:'lambe' }); } else L.timer = 2; } return; }
     if (L.stun > 0){ L.stun -= dt; L.speed = 0; L.aim = false; if (L.stun <= 0) this.leaveLambe(); return; }
     const sp = (C?.speed || 1.9)*this.lv.speed, F = this.F; L.life -= dt; L.cool -= dt;
     const canSee = (p, r = 12.5) => !p.down && p.hidden < 0 && p.safe <= this.t && Math.hypot(p.x - L.x, p.z - L.z) < (this.lit(p) || this.flags.finale ? r : 7.5) && lineOfSight(F, L.x, L.z, p.x, p.z, p.crouch ? .7 : 1.25);
@@ -212,8 +215,28 @@ export class Sim {
   }
   leaveLambe(){ const L = this.lambe; L.active = false; L.state = 'fora'; L.charge = 0; L.path = null; L.timer = this.def.lambe ? this.rng.range(...this.def.lambe.away)*this.lv.away : 1e9; this.emit('some', { who:'lambe', x:L.x, z:L.z }); }
   inFrame(L, p){ const d = Math.hypot(p.x - L.x, p.z - L.z), a = Math.atan2(p.x - L.x, p.z - L.z); return p.hidden < 0 && !p.down && p.safe <= this.t && d < 14 && Math.abs(angDiff(L.yaw, a)) < .72 && !this.inRed(p) && lineOfSight(this.F, L.x, L.z, p.x, p.z, p.crouch ? .7 : 1.25); }
+  // no máximo dois perseguidores ao mesmo tempo
+  cheio(){ return (this.joao.active ? 1 : 0) + (this.lambe.active ? 1 : 0) + (this.retocado.active ? 1 : 0) >= 2; }
+
+  /* ---------- o Retocado: não enxerga, ouve ---------- */
+  stepRetocado(dt){
+    const M = this.retocado, C = this.def.retocado; if (!C || this.flags.finale) return; const pass = d => !d.locked;
+    if (!M.active){ M.timer -= dt; if (M.timer <= 0 && this.alive.length){ if (this.cheio() || this.joao.active && this.joao.state === 'caça' || this.lambe.active && this.lambe.state === 'mira'){ M.timer = 4; return; } const s = this.hiddenSpot(10, 24, pass); if (s){ Object.assign(M, { active:true, x:s[0], z:s[1], state:'anda', path:null, ear:null, stun:0, hold:0, steps:0, life:this.rng.range(48, 70) }); this.emit('chega', { who:'retocado' }); } else M.timer = 2; } return; }
+    if (M.stun > 0){ M.stun -= dt; M.speed = 0; if (M.stun <= 0) this.leaveRetocado(); return; }
+    M.life -= dt; const sp = this.lv.speed;
+    // encostou: só pega quem ele ouviu, ou quem está bem no caminho
+    const [p, d] = this.nearest(M, q => q.hidden < 0 && q.safe <= this.t); if (p && d < (M.state === 'caça' ? 1.0 : .62) && lineOfSight(this.F, M.x, M.z, p.x, p.z)){ this.emit('agarrou', { p:p.id, x:M.x, z:M.z }); this.expose(p.id, 'retocado'); p.safe = this.t + 6; this.leaveRetocado(18); return; }
+    if (M.ear){ const [x, z] = M.ear; M.ear = null; if (M.state !== 'caça') this.emit('ouviu', { x:M.x, z:M.z }); M.state = 'caça'; M.path = null; M.goal = [x, z]; }
+    if (M.state === 'escuta'){ M.speed = 0; M.yaw += Math.sin(this.t*.9)*dt*.7; if ((M.hold -= dt) <= 0){ if (M.life < 0) return this.leaveRetocado(); M.state = 'anda'; M.path = null; } return; }
+    if (!M.path || M.pi >= M.path.length){
+      if (M.state === 'caça' && !M.goal || M.state === 'anda' && M.steps >= 2){ M.state = 'escuta'; M.steps = 0; M.hold = this.rng.range(2.4, 4); M.path = null; return; } // chegou e não ouviu mais nada: para e escuta
+      let g = M.goal; M.goal = null; if (!g){ M.steps = (M.steps || 0) + 1; const [q] = this.nearest(M); if (q){ const { dist } = flood(this.F, navNearest(this.F, q.x, q.z), pass), O = []; for (let i = 0; i < dist.length; i++) if (dist[i] >= 14 && dist[i] <= 52) O.push(i); if (O.length) g = navPos(this.F, this.rng.pick(O)); } }
+      if (!g || !this.route(M, ...g, pass)){ M.speed = 0; M.state = 'escuta'; M.hold = 1.5; return; } }
+    this.walk(M, dt, (M.state === 'caça' ? C.run : C.speed)*sp, pass, true);
+  }
+  leaveRetocado(mais = 0){ const M = this.retocado; M.active = false; M.state = 'fora'; M.path = null; M.goal = M.ear = null; M.timer = this.rng.range(...this.def.retocado.away)*this.lv.away + mais; this.emit('some', { who:'retocado', x:M.x, z:M.z }); }
   // cada jogador julga o próprio movimento (sem atraso de rede) e avisa: parado = exposto
-  expose(pid){ const p = this.players.get(pid); if (!p || p.down || this.over) return; const n = p.shots + 1; this.emit('exposto', { p:pid, n }); p.safe = this.t + 1.2; if (n >= this.lv.shots){ this.emit('preso', { p:pid, x:p.x, z:p.z }); if (!this.alive.length) this.emit('fim', { r:'revelado' }); } }
+  expose(pid, by){ const p = this.players.get(pid); if (!p || p.down || this.over) return; const n = p.shots + 1; this.emit('exposto', { p:pid, n, by }); p.safe = this.t + 1.2; if (n >= this.lv.shots){ this.emit('preso', { p:pid, x:p.x, z:p.z }); if (!this.alive.length) this.emit('fim', { r:'revelado' }); } }
 
   /* ---------- os Parados ---------- */
   get pedacos(){ return this.inv.pedaco + this.placed.pedaco; }
@@ -240,7 +263,7 @@ export class Sim {
   /* ---------- estúdio: três chapas, depois a escolha ---------- */
   finale(dt){
     const f = this.flags; if (!f.revealed || this.def.id !== 'subsolo') return; const A = this.alive;
-    if (!f.finale){ if (A.length && A.every(p => this.F.roomOf(p.x, p.z)?.k === 'X' && p.z > 25.2)){ this.emit('liga', { flag:'finale' }); const d = this.F.doors.find(d => d.lock?.flag === 'revealed'); this.emit('porta', { i:d.i, open:false, slam:true, swing:1 }); d.locked = true; this.joao.active = false; this.joao.state = 'fora'; this.joao.timer = 1e9; this.lambe.active = false; this.lambe.timer = 3.5; this.lambe.total = 0; } return; }
+    if (!f.finale){ if (A.length && A.every(p => this.F.roomOf(p.x, p.z)?.k === 'X' && p.z > 25.2)){ this.emit('liga', { flag:'finale' }); const d = this.F.doors.find(d => d.lock?.flag === 'revealed'); this.emit('porta', { i:d.i, open:false, slam:true, swing:1 }); d.locked = true; this.joao.active = false; this.joao.state = 'fora'; this.joao.timer = 1e9; this.retocado.active = false; this.retocado.state = 'fora'; this.lambe.active = false; this.lambe.timer = 3.5; this.lambe.total = 0; } return; }
     if (f.empty) return; const L = this.lambe; if (L.active && L.shots >= 3 && L.state !== 'mira'){ L.state = 'vazio'; L.active = true; L.speed = 0; this.emit('liga', { flag:'empty' }); }
   }
   /* ---------- rodadas do online ---------- */

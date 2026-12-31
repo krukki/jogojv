@@ -67,7 +67,7 @@ export const FLOORS = [
     start:[30, 22.4, 'N'], exit:'X',
     device:{ id:'cabinet', kind:'keypad', room:'L', side:'W', at:3.5, code:4, gives:[{ type:'key', id:'ala' }, { type:'filter' }] },
     items:{ battery:4, bulb:2 },
-    bell:130, joao:{ speed:2.75, first:40, hide:[32,52] }, lambe:{ speed:1.7, first:100, away:[50,75], glimpse:1 } },
+    bell:130, joao:{ speed:2.75, first:40, hide:[32,52] }, lambe:{ speed:1.7, first:100, away:[50,75], glimpse:1 }, retocado:{ speed:1.15, run:3.0, first:70, away:[55,80] } },
 
   /* ------------------------------------------------------------------ */
   { id:'ala', name:'Ala antiga', W:40, H:30, tint:{ E:[1, .66, .36], P:[1, .8, .55] }, moon:1.2,
@@ -93,7 +93,7 @@ export const FLOORS = [
     start:[4.7, 15, 'E'], exit:'X',
     device:{ id:'projector', kind:'projector', room:'W', x:8.2, y:22, rot:90, need:{ slide:3 } },
     items:{ slide:3, battery:4, bulb:2 },
-    bell:140, joao:{ speed:2.9, first:35, hide:[28,46] }, lambe:{ speed:1.9, first:70, away:[38,60] } },
+    bell:140, joao:{ speed:2.9, first:35, hide:[28,46] }, lambe:{ speed:1.9, first:70, away:[38,60] }, retocado:{ speed:1.2, run:3.15, first:55, away:[45,70] } },
 
   /* ------------------------------------------------------------------ */
   null, // 'foto': o térreo ao contrário, montado logo abaixo
@@ -122,7 +122,7 @@ export const FLOORS = [
     start:[4.7, 3.5, 'E'], exit:null, seal:[18.5, 29],
     device:{ id:'revealed', kind:'trays', room:'L', x:34, y:6.5, rot:0, need:{ dev:1, stop:1, fix:1 } },
     items:{ dev:1, stop:1, fix:1, battery:4, bulb:3 },
-    joao:{ speed:3.0, first:45, hide:[30,50] }, lambe:{ speed:2.05, first:35, away:[26,44] } },
+    joao:{ speed:3.0, first:45, hide:[30,50] }, lambe:{ speed:2.05, first:35, away:[26,44] }, retocado:{ speed:1.25, run:3.3, first:60, away:[40,62] } },
 ];
 
 /* A FOTOGRAFIA. O térreo de 12 de novembro de 1998, virado como um negativo: de dia, sem chuva, sem relógio.

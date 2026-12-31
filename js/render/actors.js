@@ -1,9 +1,11 @@
-/* Quem anda pela escola: João Vitão (uma fotografia solta), o Lambe-Lambe (câmera de tripé) e os colegas do online. */
+/* Quem anda pela escola: João Vitão e o Retocado (modelos com esqueleto), o Lambe-Lambe (câmera de tripé) e os colegas do online. */
 import * as THREE from 'three';
+import { GLTFLoader } from '../../vendor/three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from '../../vendor/three/addons/libs/meshopt_decoder.module.js';
 import { Kit } from './props.js';
-import { propMaterial, picMaterial, patch } from './materials.js';
+import { propMaterial, patch } from './materials.js';
 import { makeRng, damp, angDiff, clamp } from '../util.js';
-const V3 = THREE.Vector3;
+const V3 = THREE.Vector3, UP = new V3(0, 1, 0);
 
 class Actor {
   constructor(G){ this.G = G; this.root = new THREE.Group(); this.amb = [new V3(), new V3(), new V3()]; this.uAmb = { value:this.amb }; this.mats = {}; this.root.visible = false; this.lit = 0; }
@@ -13,32 +15,58 @@ class Actor {
   meshes(kit, parent){ for (const p of kit.done()){ const m = new THREE.Mesh(p.geo, this.prop(p.mat)); m.castShadow = m.receiveShadow = true; parent.add(m); } return parent; }
   light(view, y = 1.2){ const p = this.root.position; view.sample(p.x, y, p.z, this.amb); }
 }
+/* ---------- personagens com esqueleto (feitos por tools/personagens.mjs) ---------- */
+const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); const GUARDA = new Map();
+export function personagem(nome, tam){ // uma cópia por tamanho de textura; o navegador guarda o arquivo
+  const k = nome + tam; if (!GUARDA.has(k)) GUARDA.set(k, loader.loadAsync(`assets/models/${nome}.glb`).then(g => {
+    g.scene.traverse(o => { const t = o.material?.map; if (!t) return; if (t.image.width > tam){ const c = document.createElement('canvas'); c.width = c.height = tam; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(t.image, 0, 0, tam, tam); t.image = c; } t.anisotropy = 4; t.needsUpdate = true; }); return g; })); return GUARDA.get(k); }
+// clonar uma malha com ossos: o clone precisa apontar para os próprios ossos
+function copia(src){ const c = src.clone(), par = new Map(); (function anda(a, b){ par.set(a, b); a.children.forEach((q, i) => anda(q, b.children[i])); })(src, c); src.traverse(o => { if (!o.isSkinnedMesh) return; const n = par.get(o); n.bind(new THREE.Skeleton(o.skeleton.bones.map(b => par.get(b)), o.skeleton.boneInverses), o.bindMatrix); }); return c; }
+class Corpo extends Actor {
+  constructor(G, g, alt){ super(G); this.corpo = copia(g.scene); this.osso = {}; this.corpo.traverse(o => { if (o.isBone || !o.isMesh) this.osso[o.name] = o; if (o.isSkinnedMesh){ const m = this.veste(o); if (m) o.material = m; o.castShadow = o.receiveShadow = true; o.boundingSphere = new THREE.Sphere(new V3(0, alt/2, 0), alt*.85); } }); this.root.add(this.corpo); this.yaw = 0; this.speed = 0; this.t = 0; }
+  pele(o, key, extra){ return this.own(d => patch(new THREE.MeshStandardMaterial({ map:o.material.map, roughness:o.material.roughness, metalness:0 }), this.G.LU, { key, defines:d, ...extra })); }
+  // no bote, o rosto para exatamente na frente da câmera
+  encara(s, osso, alto){ const c = this.corpo.position; if (!s.alvo){ c.x = c.z = 0; return; } const p = osso.getWorldPosition(this._p || (this._p = new V3())); p.set(s.alvo[0] - p.x, s.alvo[1] - alto - p.y, s.alvo[2] - p.z).applyAxisAngle(UP, -this.yaw); c.add(p); this.root.updateMatrixWorld(true); }
+  gira(dt, yaw, k){ const d = angDiff(this.yaw, yaw); this.yaw += d*Math.min(1, dt*k); this.root.rotation.y = this.yaw; return d; }
+}
 /* ---------- João Vitão ---------- */
-export const JW = 1.02, JH = 1.92;
-export class Joao extends Actor {
-  constructor(G, img){
-    super(G); const r = makeRng(12), cw = 612, ch = Math.round(cw*JH/JW), c = document.createElement('canvas'); c.width = cw; c.height = ch; const x = c.getContext('2d');
-    // cópia em papel com margem branca; a foto entra sem nenhuma alteração (só sem as faixas pretas)
-    x.fillStyle = '#d9d2bf'; x.fillRect(0, 0, cw, ch); const iw = img.naturalWidth, ih = img.naturalHeight, sy = ih*.0975, sh = ih*(.910 - .0975), m = 30, W = cw - 2*m, H = ch - 2*m - 34, k = Math.max(W/iw, H/sh), sw = W/k, sH = H/k; x.imageSmoothingQuality = 'high'; x.drawImage(img, (iw - sw)/2, sy + (sh - sH)/2, sw, sH, m, m, W, H);
-    for (let i = 0; i < 5; i++){ const a = r()*cw, b = r()*ch, s = 50 + r()*120, g = x.createRadialGradient(a, b, s*.3, a, b, s); g.addColorStop(0, 'rgba(110,80,40,0)'); g.addColorStop(.9, 'rgba(110,80,40,.10)'); g.addColorStop(1, 'rgba(110,80,40,0)'); x.fillStyle = g; x.fillRect(0, 0, cw, ch); }
-    this.frontC = c; const front = new THREE.CanvasTexture(c); front.colorSpace = THREE.SRGBColorSpace; front.anisotropy = 8;
-    this.backC = document.createElement('canvas'); this.backC.width = 512; this.backC.height = 964; this.back = new THREE.CanvasTexture(this.backC); this.back.colorSpace = THREE.SRGBColorSpace; this.write('');
-    this.uW = { value:0 }; this.uBend = { value:0 }; const g = new THREE.PlaneGeometry(JW, JH, 14, 26); g.translate(0, JH/2, 0); g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count*3).fill(.62), 3));
-    const bend = `{ float hy = position.y/${JH.toFixed(2)}; float w = sin(position.y*3.1 - uW*5.3 + position.x*1.7)*.045 + sin(position.x*4.3 + uW*3.1 + position.y)*.022; transformed.z += w*(.35 + hy*.9) + uBend*(hy*hy)*.55 + position.x*position.x*.10; transformed.x += sin(uW*2.3 + hy*2.)*.012; }`;
-    const mk = (tex, side) => this.own(d => { const m = picMaterial(G.LU, tex, { rough:.3, side, key:'joao' + side, defs:d, uniforms:{ uW:this.uW, uBend:this.uBend } }); const f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uW, uBend;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + bend); }; return m; });
-    this.paper = new THREE.Group(); const a = new THREE.Mesh(g, mk(front, THREE.FrontSide)), g2 = g.clone(); { const uv = g2.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); } const b = new THREE.Mesh(g2, mk(this.back, THREE.BackSide)); a.castShadow = true; this.paper.add(a, b); this.root.add(this.paper);
-    const dm = new THREE.MeshDepthMaterial({ depthPacking:THREE.RGBADepthPacking, side:THREE.DoubleSide }); dm.onBeforeCompile = s => { s.uniforms.uW = this.uW; s.uniforms.uBend = this.uBend; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uW, uBend;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + bend); }; a.customDepthMaterial = dm;
-    // a lâmpada vermelha do laboratório, pendurada na foto
-    const k1 = new Kit(); k1.box(.15, .2, .12, 0, -.2, 0, 'black', 0x202020); k1.box(.17, .03, .14, 0, 0, 0, 'steel', 0x77706a); k1.tube([[-.06, .02, 0], [0, .12, 0], [.06, .02, 0]], .006, 'steel', 0x8a8a86, 12, 6); this.lamp = new THREE.Group(); this.meshes(k1, this.lamp);
-    this.glow = new THREE.MeshBasicMaterial({ color:0xff1804 }); for (const [w, h, d, px, pz] of [[.10, .12, .004, 0, .062], [.10, .12, .004, 0, -.062], [.004, .12, .08, .077, 0], [.004, .12, .08, -.077, 0]]){ const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.glow); m.position.set(px, -.09, pz); this.lamp.add(m); }
-    this.lamp.position.set(-.44, .98, .10); this.root.add(this.lamp); this.t = 0; this.yaw = 0; this.sw = 0; this.swv = 0; this.speed = 0; this.lpos = new V3(); this.power = 1;
-  }
-  write(t){ const c = this.backC, x = c.getContext('2d'), r = makeRng(4); x.fillStyle = '#cfc6ae'; x.fillRect(0, 0, 512, 964); for (let i = 0; i < 6; i++){ const a = r()*512, b = r()*964, s = 60 + r()*140, g = x.createRadialGradient(a, b, s*.3, a, b, s); g.addColorStop(0, 'rgba(110,80,40,.04)'); g.addColorStop(.9, 'rgba(110,80,40,.14)'); g.addColorStop(1, 'rgba(110,80,40,0)'); x.fillStyle = g; x.fillRect(0, 0, 512, 964); }
-    x.fillStyle = 'rgba(70,70,74,.25)'; x.font = '15px "Special Elite"'; for (let i = 0; i < 5; i++) x.fillText('FOTO PRATA  Colégio Santa Otília', 60, 90 + i*200); x.fillStyle = '#1f2a52'; x.font = '64px "Reenie Beanie"'; x.textAlign = 'center'; let y = 330, l = ''; for (const w of (t || '').split(' ')){ if (x.measureText(l + w).width > 410){ x.fillText(l.trim(), 256, y); y += 66; l = ''; } l += w + ' '; } x.fillText(l.trim(), 256, y); x.textAlign = 'left'; this.back.needsUpdate = true; }
-  update(dt, s, view, t){ this.root.visible = s.active; if (!s.active){ this.was = false; return; } if (!this.was){ this.was = true; this.yaw = s.yaw; this.sw = this.swv = 0; } this.t += dt*(1 + s.speed*.45); this.uW.value = this.t; this.speed = damp(this.speed, s.speed, 5, dt); this.uBend.value = -this.speed*.075 + (s.lunge || 0)*.5;
-    this.root.position.set(s.x, .035 + (s.y || 0) + Math.sin(this.t*1.7)*.018, s.z); const d = angDiff(this.yaw, s.yaw); this.yaw += d*Math.min(1, dt*7); this.root.rotation.y = this.yaw; this.paper.rotation.z = clamp(-d*.35, -.3, .3) + Math.sin(this.t*1.1)*.018; this.paper.rotation.x = this.speed*.035;
-    this.swv += (-this.sw*22 - this.swv*1.6 + d*6 + Math.sin(this.t*2.3)*this.speed*.9)*dt; this.sw += this.swv*dt; this.lamp.rotation.z = clamp(this.sw, -.9, .9); this.lamp.rotation.x = -this.speed*.06;
-    this.light(view); this.power = s.lamp ?? 1; const f = this.power*(.92 + .08*Math.sin(t*31)*Math.sin(t*17)); this.glow.color.setRGB(7*f, .32*f, .10*f); this.lamp.getWorldPosition(this.lpos); this.lpos.y -= .1; }
+export class Joao extends Corpo {
+  constructor(G){
+    super(G, G.gente3d.joao, 1.95); this.mix = new THREE.AnimationMixer(this.corpo); this.ac = {}; for (const a of G.gente3d.joao.animations){ const c = this.ac[a.name] = this.mix.clipAction(a); c.play(); c.setEffectiveWeight(a.name === 'Idle' ? 1 : 0); }
+    // a lâmpada vermelha do laboratório, pendurada na mão dele
+    const k1 = new Kit(); k1.box(.15, .2, .12, 0, -.2, 0, 'black', 0x202020); k1.box(.17, .03, .14, 0, 0, 0, 'steel', 0x77706a); k1.tube([[-.06, .02, 0], [0, .12, 0], [.06, .02, 0]], .006, 'steel', 0x8a8a86, 12, 6); const l = this.pend = new THREE.Group(); this.meshes(k1, l); l.position.y = -.12;
+    this.glow = new THREE.MeshBasicMaterial({ color:0xff1804 }); for (const [w, h, d, px, pz] of [[.10, .12, .004, 0, .062], [.10, .12, .004, 0, -.062], [.004, .12, .08, .077, 0], [.004, .12, .08, -.077, 0]]){ const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.glow); m.position.set(px, -.09, pz); l.add(m); }
+    this.lamp = new THREE.Group(); this.lamp.add(l); this.root.add(this.lamp); this.sw = 0; this.swv = 0; this.lpos = new V3(); this.power = 1; this.mao = this.osso['Wrist.R'] || this.osso.WristR; }
+  veste(o){ return this.pele(o, 'joao', { map:'#include <map_fragment>\ndiffuseColor.rgb *= mix(1., .62, smoothstep(.45, .9, jvLum(diffuseColor.rgb)));' }); /* camiseta branca de verdade devolve uns 60% da luz */ }
+  update(dt, s, view, t){ this.root.visible = s.active; if (!s.active){ this.was = false; return; } if (!this.was){ this.was = true; this.yaw = s.yaw; this.sw = this.swv = 0; } this.t += dt; this.speed = damp(this.speed, s.speed, 6, dt); const v = this.speed, anda = clamp(v/.7, 0, 1), corre = clamp((v - 1.9)/.9, 0, 1), A = this.ac; // parado, andando e correndo se misturam pela velocidade
+    A.Idle.setEffectiveWeight(1 - anda); A.Walk.setEffectiveWeight(anda*(1 - corre)); A.Run.setEffectiveWeight(anda*corre); A.Walk.setEffectiveTimeScale(clamp(v/1.25, .5, 1.7)); A.Run.setEffectiveTimeScale(clamp(v/3.1, .75, 1.35)); this.mix.update(dt);
+    this.root.position.set(s.x, s.y || 0, s.z); const d = this.gira(dt, s.yaw, 7); this.corpo.rotation.x = (s.lunge || 0)*.16; this.corpo.rotation.z = clamp(-d*.12, -.12, .12); this.corpo.position.y = 0; this.root.updateMatrixWorld(true); this.encara(s, this.osso.Head, .08);
+    this.swv += (-this.sw*22 - this.swv*1.6 + d*6 + Math.sin(this.t*6.3)*v*.9)*dt; this.sw += this.swv*dt; this.mao.getWorldPosition(this.lamp.position); this.root.worldToLocal(this.lamp.position); this.lamp.position.y -= .07; this.lamp.rotation.set(-v*.05, 0, clamp(this.sw, -.8, .8));
+    this.light(view); this.power = s.lamp ?? 1; const f = this.power*(.92 + .08*Math.sin(t*31)*Math.sin(t*17)); this.glow.color.setRGB(7*f, .32*f, .10*f); this.lamp.updateMatrixWorld(true); this.pend.getWorldPosition(this.lpos); this.lpos.y -= .1; }
+}
+/* ---------- o Retocado: cinco retratos ruins emendados num só. Manca, arrasta a perna e escuta ---------- */
+export class Retocado extends Corpo {
+  constructor(G){ super(G, G.gente3d.retocado, 2.0); this.ph = 0; this.esc = this.cac = this.ton = 0; this.tq = 0; this.tw = new V3(); this.tt = new V3(); this.pd = new V3(); this.corpo.scale.setScalar(1.05);
+    // cego pelo flash, leva as duas mãos ao rosto: giros do braço e do antebraço para isso
+    this.tapa = [1, -1].map(l => { const Q = (a, b) => new THREE.Quaternion().setFromUnitVectors(a.normalize(), b.normalize()), L = l > 0 ? 'E' : 'D', q1 = Q(new V3(.24*l, -.165, -.01), new V3(.07*l, .05, .24)); return [this.osso['braco' + L], this.osso['antebraco' + L], q1, Q(new V3(.175*l, -.125, .13), new V3(-.19*l, .13, -.02).applyQuaternion(q1.clone().invert()))]; }); }
+  veste(o){ if (o.name === 'calca' || !o.material.map){ const g = o.geometry, n = g.attributes.position.count, c = new Float32Array(n*3), r = makeRng(5); for (let i = 0; i < n; i++){ const k = .75 + r()*.4; c[i*3] = .062*k; c[i*3 + 1] = .056*k; c[i*3 + 2] = .05*k; } if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(c, 3)); const m = this.own(d => propMaterial(this.G.LU, this.G.lib, 'cloth', d)); m.side = THREE.DoubleSide; return m; }
+    // carne viva brilha de úmida; a pele costurada é fosca
+    return this.pele(o, 'retocado', { map:'#include <map_fragment>\nfloat viva = smoothstep(.10, .30, diffuseColor.r - .5*(diffuseColor.g + diffuseColor.b)); diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.35))*mix(vec3(.50, .47, .46), vec3(.56, .44, .46), viva);', rough:'float roughnessFactor = mix(.86, .42, viva);' }); }
+  update(dt, s, view, t, onPasso){ this.root.visible = s.active; if (!s.active){ this.was = false; return; } if (!this.was){ this.was = true; this.yaw = s.yaw; } this.t += dt; const O = this.osso, v = this.speed = damp(this.speed, s.speed, 6, dt), T = this.t, k = clamp(v/.6, 0, 1); this.esc = damp(this.esc, s.escuta ? 1 : 0, 3, dt); this.cac = damp(this.cac, s.caca ? 1 : 0, 5, dt); this.ton = damp(this.ton, s.tonto ? 1 : 0, 7, dt); const { esc, cac, ton } = this, solto = (1 - esc)*(s.alvo ? .35 : 1);
+    const a0 = Math.sin(this.ph); this.ph += dt*(2.2 + v*2.05)*k; const w = Math.sin(this.ph), c = Math.cos(this.ph), A = k*Math.min(.62, .24 + v*.13); if (a0 > 0 !== w > 0) onPasso?.(s.x, s.z, w < 0, cac); // um pé pisa, o outro arrasta
+    // espasmos: a cabeça e o braço mudam de lugar de uma vez
+    if ((this.tq -= dt) < 0){ this.tq = .12 + Math.random()*(cac > .5 ? .5 : 1.6); const f = .5 + cac*.6; this.tt.set((Math.random() - .5)*.5*f, (Math.random() - .5)*.9*f, (Math.random() - .5)*.6*f); } this.tw.lerp(this.tt, Math.min(1, dt*22));
+    const br = Math.sin(T*2.1)*.022 + (cac*.03)*Math.sin(T*9); this.root.position.set(s.x, s.y || 0, s.z); const d = this.gira(dt, s.yaw, 5);
+    O.quadril.rotation.set(.05 + cac*.10, w*.10*k, -.05 - w*.05*k); O.barriga.rotation.set(.16 + cac*.14 - esc*.10 + br, -w*.08*k, .06 + w*.05*k); O.peito.rotation.set(.22 + cac*.12 - esc*.18 + br - ton*.3, -w*.14*k, .05 - esc*.08);
+    O.pescoco.rotation.set(-.10 - cac*.22 + ton*.2, clamp(d, -.6, .6)*.5 + this.tw.y*.3*solto, .12*solto); O.cabeca.rotation.set(-.16 - cac*.18 + this.tw.x*solto + ton*.35, this.tw.y*.5*solto + esc*Math.sin(T*.8)*.55, .20*solto + this.tw.z*solto + esc*(.52 + Math.sin(T*1.7)*.05));
+    // esquerdo: caído e balançando; direito (em carne viva): encolhido na frente. Correndo atrás, os dois esticam. Cego, tapa o rosto
+    O.ombroE.rotation.set(0, 0, -.10); O.ombroD.rotation.set(0, 0, .06 + esc*.10); const mix = (a, b, e, f) => (a*(1 - cac) + b*cac)*(1 - esc)*(1 - ton) + e*esc*(1 - ton) + f*ton;
+    O.bracoE.rotation.set(mix(-.10 + w*.35*k, -1.35 + w*.16, -.08, -1.05), mix(0, -.15, 0, 0), mix(-.80, -.66, -.86, -.72)); O.antebracoE.rotation.set(mix(-.30 + w*.12*k, -.35, -.18, -1.85), mix(0, -.2, 0, -.55), 0); O.maoE.rotation.set(mix(-.15, .35 + Math.sin(T*8)*.12, 0, 0), 0, mix(-.2, 0, -.25, 0));
+    O.bracoD.rotation.set(mix(-.42 - w*.10*k, -1.5 - w*.20, -.30, -1.0), mix(0, .2, 0, 0), mix(.72, .60, .80, .70)); O.antebracoD.rotation.set(mix(-1.05, -.30, -.85, -1.9), mix(.35, .15, .2, .55), 0); O.maoD.rotation.set(mix(.5 + this.tw.x*.8, .4 + Math.sin(T*7 + 1)*.12, .4, 0), 0, .2);
+    if (ton > .01) for (const [b, f, q1, q2] of this.tapa){ b.quaternion.slerp(q1, ton); f.quaternion.slerp(q2, ton); }
+    O.coxaE.rotation.set(-w*A - .10 - cac*.14, 0, .03); O.canelaE.rotation.set(.14 + Math.max(0, c)*A*1.35 + cac*.12, 0, 0); O.peE.rotation.set(-.02 + w*A*.35 - Math.max(0, c)*A*.3, 0, 0);
+    O.coxaD.rotation.set(w*A*.62 + .08, -.22, -.06); O.canelaD.rotation.set(.10 + Math.max(0, -c)*A*.45, 0, 0); O.peD.rotation.set(.12 + Math.max(0, -c)*A*.5, -.18, 0);
+    this.corpo.rotation.z = ton*Math.sin(T*13)*.04; this.corpo.position.y = 0; this.root.updateMatrixWorld(true); const y0 = this.root.position.y; let m = 9; for (const p of [O.peE, O.peD]) m = Math.min(m, p.getWorldPosition(this.pd).y - y0); this.corpo.position.y = .105 - m; if (s.alvo) this.root.updateMatrixWorld(true); this.encara(s, O.cabeca, .07); this.light(view, 1.2); }
 }
 /* ---------- O Lambe-Lambe ---------- */
 export class Lambe extends Actor {
