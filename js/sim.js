@@ -77,6 +77,9 @@ export class Sim {
       case 'fim': this.over = v; break;
     }
   }
+  // o estado inteiro do andar numa mensagem: acerta quem perdeu algum aviso
+  foto(){ const r = v => Math.round(v*1000)/1000; return { i:this.items.map(i => ({ ...i, x:r(i.x), y:r(i.y), z:r(i.z), rot:r(i.rot) })), n:this.nextId, v:this.inv, c:this.placed, f:this.flags, k:[...this.kept], d:this.F.doors.map(d => (d.open ? 1 : 0) | (d.locked ? 2 : 0) | (d.swing < 0 ? 4 : 0)), r:this.radios.map(q => q.on ? 1 : 0), p:[...this.players.values()].map(p => [p.id, p.hidden, p.down ? 1 : 0, p.role, p.shots, p.exit ? 1 : 0, ...(p.downAt || [])]), o:this.over }; }
+  revela(f){ this.items = f.i; this.nextId = f.n; this.inv = f.v; this.placed = f.c; this.flags = f.f; this.kept = new Set(f.k); f.d.forEach((v, i) => { const d = this.F.doors[i]; if (d) Object.assign(d, { open:!!(v & 1), locked:!!(v & 2), swing:v & 4 ? -1 : 1 }); }); f.r.forEach((v, i) => { if (this.radios[i]) this.radios[i].on = !!v; }); for (const [id, hidden, down, role, shots, exit, x, z] of f.p){ const p = this.players.get(id); if (p) Object.assign(p, { hidden, down:!!down, role, shots, exit:!!exit, ...(x != null ? { downAt:[x, z] } : {}) }); } }
   addPlayer(id, o = {}){ const s = this.def.start, n = this.players.size, p = { id, name:o.name || '', color:o.color || '#e2b04a', x:s[0] + (n % 3 - 1)*.7*(n ? 1 : 0), y:0, z:s[1] + Math.floor(n/3)*-.7, yaw:FACE[s[2]], pitch:0, speed:0, crouch:false, light:true, red:false, hidden:-1, shots:0, down:false, role:o.role || 'aluno', safe:4, noise:0, exit:false, seenHide:-9 }; this.players.set(id, p); return p; }
   get alive(){ return [...this.players.values()].filter(p => !p.down && p.role === 'aluno' && !p.gone); }
 
